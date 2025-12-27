@@ -9,6 +9,6 @@ struct Scanner {
     Scanner() = default;
 };
 
-void scan(Scanner&, const std::string& file_content);
+bool scan(Scanner&, const std::string& file_content);
 // utility to print the scanner out
 void dump_scanner(const Scanner&);

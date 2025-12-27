@@ -2,8 +2,12 @@
 #include "tokens.hpp"
 #include <iostream>
 
-void scan(Scanner& scanner, const std::string& file_content) {
+
+bool scan(Scanner& scanner, const std::string& file_content) {
     auto begin = file_content.data();
+    size_t line_number = 1;
+
+    bool lexical_error = false;
     while(*begin) {
         auto& c = *begin;
         switch(c) {
@@ -18,12 +22,21 @@ void scan(Scanner& scanner, const std::string& file_content) {
             case ';': scanner.tokens.push_back(SEMICOLON{}); break;
             case '.': scanner.tokens.push_back(DOT{}); break;
             case ',': scanner.tokens.push_back(COMMA{}); break;
-
+            case '\n': ++line_number; break;
+            default: {
+                if (std::isspace(c)) {
+                    continue;
+                }
+                std::cerr << "[line " << line_number << "] " "Error: Unexpected character: " << c << std::endl;
+                lexical_error = true;
+            }
         }
         ++begin;
     }
 
     scanner.tokens.push_back(EOF_TOKEN{});
+
+    return lexical_error;
 }
 
 

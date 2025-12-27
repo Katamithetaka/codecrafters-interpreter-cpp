@@ -5,6 +5,8 @@
 #include <sstream>
 #include <string>
 
+#define LEXCIAL_ERROR 65
+
 std::string read_file_contents(const std::string& filename);
 
 int main(int argc, char *argv[]) {
@@ -28,9 +30,13 @@ int main(int argc, char *argv[]) {
         // TODO: Uncomment the code below to pass the first stage
         
         Scanner scanner;
-        scan(scanner, file_contents);
+        bool scan_error = scan(scanner, file_contents);
         dump_scanner(scanner);
-        
+
+
+        if(scan_error) {
+            return LEXCIAL_ERROR;
+        }
     } else {
         std::cerr << "Unknown command: " << command << std::endl;
         return 1;
