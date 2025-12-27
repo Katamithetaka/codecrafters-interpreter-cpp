@@ -69,6 +69,7 @@ bool scan(Scanner& scanner, const std::string& file_content) {
             }          
             default: {
                 if (std::isspace(c)) {
+                    ++begin;
                     continue;
                 }
                 std::cerr << "[line " << line_number << "] " "Error: Unexpected character: " << c << std::endl;
