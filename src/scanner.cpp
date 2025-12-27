@@ -11,6 +11,14 @@ void scan(Scanner& scanner, const std::string& file_content) {
             case ')': scanner.tokens.push_back(RIGHT_PAREN{}); break;
             case '{': scanner.tokens.push_back(LEFT_BRACE{}); break;
             case '}': scanner.tokens.push_back(RIGHT_BRACE{}); break;
+            case '+': scanner.tokens.push_back(PLUS{}); break;
+            case '-': scanner.tokens.push_back(MINUS{}); break;
+            case '/': scanner.tokens.push_back(SLASH{}); break;
+            case '*': scanner.tokens.push_back(STAR{}); break;
+            case ';': scanner.tokens.push_back(SEMICOLON{}); break;
+            case '.': scanner.tokens.push_back(DOT{}); break;
+            case ',': scanner.tokens.push_back(COMMA{}); break;
+
         }
         ++begin;
     }
