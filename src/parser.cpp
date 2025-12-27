@@ -28,49 +28,96 @@ struct __helper<void (T)> {
 #define variant_switch(variant) if (auto &__variant_switch_v = (variant); true)
 #define variant_case(x) variant_if(__variant_switch_v, x)
 
+std::variant<Expression, std::true_type> parse_expression(Parser& parser, std::vector<Token>::const_iterator& ptr, size_t& line_number);
+
+std::variant<Expression, std::true_type> parse_group(Parser& parser, std::vector<Token>::const_iterator& ptr, size_t& line_number) {
+    ++ptr;
+    auto result = parse_expression(parser, ptr, line_number);
+    variant_switch(result) {
+        variant_case(std::true_type t) {
+            // that's supposedly an already handled error.
+        }
+        variant_case(Expression& e) {
+            if(!std::holds_alternative<RIGHT_PAREN>(*(ptr + 1))) {
+                // error lmfao
+                return std::true_type{};
+
+            }
+
+            return Expression { .expr = Grouping {
+                .expression = std::make_unique<Expression>(std::move(e))
+            }};
+        }
+    }
+
+    return std::true_type{};
+}
+
+std::variant<Expression, std::true_type> parse_expression(Parser& parser, std::vector<Token>::const_iterator& ptr, size_t& line_number) {
+    variant_switch(*ptr) {
+        variant_case(TRUE _) {
+            return Expression {
+                .expr = Literal {
+                    .value = true
+                }
+            };
+        }
+        variant_case(FALSE _) {
+            return Expression {
+                .expr = Literal {
+                    .value = false
+                }
+            };
+        }
+        variant_case(NIL _) {
+            return Expression {
+                .expr = Literal {
+                    .value = nullptr
+                }
+            };
+        }
+        variant_case(NUMBER _) {
+            return Expression {
+                .expr = Literal {
+                    .value = _.value
+                }
+            };
+        }
+        variant_case(STRING _) {
+            return Expression {
+                .expr = Literal {
+                    .value = _.value
+                }
+            };
+        }
+        variant_case(NEW_LINE _) {
+            ++ptr;
+            ++line_number;
+            return parse_expression(parser, ptr, line_number);
+        }
+        variant_case(LEFT_PAREN _) {
+            return parse_group(parser, ptr, line_number);
+        }
+    }
+
+    return std::true_type{};
+}
+
 bool parse(Parser& parser, const std::vector<Token>& tokens) {
     size_t line_number = 0;
 
     auto ptr = tokens.begin();
 
     while(ptr != tokens.end()) {
-        variant_switch(*ptr) {
-            variant_case(TRUE _) {
-                parser.expr.push_back(Expression {
-                    .expr = Literal {
-                    .value = true
-                }});
+        auto result = parse_expression(parser, ptr, line_number);
+        variant_switch(result) {
+            variant_case(std::true_type t) {
+                
             }
-            variant_case(FALSE _) {
-                parser.expr.push_back(Expression {
-                    .expr = Literal {
-                        .value = false
-                    }
-                });
-            }
-            variant_case(NIL _) {
-                parser.expr.push_back(Expression {
-                    .expr = Literal {
-                        .value = nullptr
-                    }
-                });
-            }
-            variant_case(NUMBER _) {
-                parser.expr.push_back(Expression {
-                    .expr = Literal {
-                        .value = _.value
-                    }
-                });
-            }
-            variant_case(STRING _) {
-                parser.expr.push_back(Expression {
-                    .expr = Literal {
-                        .value = _.value
-                    }
-                });
+            variant_case(Expression& e) {
+                parser.expr.push_back(std::move(e));
             }
         }
-
         ++ptr;
     }
 
@@ -80,11 +127,11 @@ bool parse(Parser& parser, const std::vector<Token>& tokens) {
 
 
 std::ostream& operator<<(std::ostream& os, const BinaryExpression& expr) {
-    return os << "(" << expr.op << " " << expr.left << " " << expr.right << ")";
+    return os << "(" << expr.op << " " << *expr.left << " " << *expr.right << ")";
 }
 
 std::ostream& operator<<(std::ostream& os, const UnaryExpression& expr) {
-    return os << "(" << expr.op << " " << expr.expression;
+    return os << "(" << expr.op << " " << *expr.expression;
 }
 
 std::ostream& operator<<(std::ostream& os, const OpType& op) {
@@ -139,7 +186,7 @@ std::ostream& operator<<(std::ostream& os, const Literal& literal) {
     return os;
 }
 std::ostream& operator<<(std::ostream& os, const Grouping& g) {
-    return os << "(" << g.expression << ")";
+    return os << "(group " << *g.expression << ")";
 }
 std::ostream& operator<<(std::ostream& os, const Expression& e) {
     std::visit([&os](const auto& t) {
