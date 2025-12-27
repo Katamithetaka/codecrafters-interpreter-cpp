@@ -4,7 +4,7 @@
 #undef VARIANT_NO_DEFAULT_OS
 #undef TOKEN_LIST_BEGIN
 #undef TOKEN_LIST_END
-
+#undef FAKE_TOKEN
 
 #ifdef TOKEN_DEF
     #define EMPTY_VARIANT(x, token) struct x{}; \
@@ -22,12 +22,18 @@
 
     #define VARIANT_NO_DEFAULT_OS(x, type) struct x { std::string raw; type value; }; \
     std::ostream& operator<<(std::ostream& os, const x& _); 
+
+    #define FAKE_TOKEN(x) struct x {}; \
+    std::ostream& operator<<(std::ostream& os, const x& _) {\
+        return os;\
+    }
 #else
     #ifdef TOKEN_NAME
         #define EMPTY_VARIANT(x, token) x,
         #define VARIANT(x, type) x,
         #define EMPTY_VARIANT_NO_DEFAULT_OS(x) x,
         #define VARIANT_NO_DEFAULT_OS(x, type) x, 
+        #define FAKE_TOKEN(x) x, 
     #else
         #ifdef TOKEN_PROTO
             #define EMPTY_VARIANT(x, token) struct x{}; \
@@ -40,12 +46,16 @@
 
             #define VARIANT_NO_DEFAULT_OS(x, type) struct x { std::string raw; type value; }; \
             std::ostream& operator<<(std::ostream& os, const x& _); 
+
+            #define FAKE_TOKEN(x) struct x {}; \
+            std::ostream& operator<<(std::ostream& os, const x& _); 
         #else 
             #define EMPTY_VARIANT(x, token) 
             #define VARIANT(x, type) 
 
             #define EMPTY_VARIANT_NO_DEFAULT_OS(x)
             #define VARIANT_NO_DEFAULT_OS(x, type)
+            #define FAKE_TOKEN(x);
 
         #endif
     #endif
@@ -101,4 +111,5 @@ TOKEN_LIST_BEGIN
     EMPTY_VARIANT(TRUE, "true")
     EMPTY_VARIANT(VAR, "var")
     EMPTY_VARIANT(WHILE, "while")
+    FAKE_TOKEN(NEW_LINE)
 TOKEN_LIST_END(EOF_TOKEN)

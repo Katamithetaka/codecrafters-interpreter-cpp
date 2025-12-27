@@ -1,3 +1,4 @@
+#include "parser.hpp"
 #include "scanner.hpp"
 #include <cstring>
 #include <fstream>
@@ -37,7 +38,24 @@ int main(int argc, char *argv[]) {
         if(scan_error) {
             return LEXCIAL_ERROR;
         }
-    } else {
+    } 
+    else if(command == "parse") {
+        std::string file_contents = read_file_contents(argv[2]);
+        
+        // TODO: Uncomment the code below to pass the first stage
+        
+        Scanner scanner;
+        bool scan_error = scan(scanner, file_contents);
+
+        if(scan_error) {
+            return LEXCIAL_ERROR;
+        }
+
+        Parser parser;
+        bool parse_error = parse(parser, scanner.tokens);
+        dump_parser(parser);
+    }
+    else {
         std::cerr << "Unknown command: " << command << std::endl;
         return 1;
     }

@@ -2,6 +2,7 @@
 #include "tokens.hpp"
 #include <cctype>
 #include <iostream>
+#include <variant>
 
 bool is_digit(char c) {
     return c >= '0' && c <= '9';
@@ -94,7 +95,11 @@ bool scan(Scanner& scanner, const std::string& file_content) {
     while(*ptr) {
         auto& c = *ptr;
         switch(c) {
-            case '\n': ++line_number; break;
+            case '\n': {
+                ++line_number;
+                scanner.tokens.push_back(NEW_LINE{});
+                break;
+            }
             case '(': scanner.tokens.push_back(LEFT_PAREN{}); break;
             case ')': scanner.tokens.push_back(RIGHT_PAREN{}); break;
             case '{': scanner.tokens.push_back(LEFT_BRACE{}); break;
@@ -188,6 +193,8 @@ bool scan(Scanner& scanner, const std::string& file_content) {
 // utility to print the scanner out
 void dump_scanner(const Scanner& scanner) {
     for (auto& token : scanner.tokens) {
-        std::cout << token << std::endl; 
+        if(!std::holds_alternative<NEW_LINE>(token))  {
+            std::cout << token << std::endl; 
+        }
     }
 }
