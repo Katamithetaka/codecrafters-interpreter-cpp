@@ -9,7 +9,7 @@
 
     #define VARIANT(x, type) struct x { std::string raw; type value; }; \
     std::ostream& operator<<(std::ostream& os, const x& _) {\
-        return os << #x << " " << raw << " " << value;\
+        return os << #x << " " << _.raw << " " << _.value;\
     }
 #else
     #ifdef TOKEN_NAME
@@ -48,3 +48,4 @@ EMPTY_VARIANT(LESS, '<')
 EMPTY_VARIANT(LESS_EQUAL, "<=")
 EMPTY_VARIANT(GREATER, '>')
 EMPTY_VARIANT(GREATER_EQUAL, ">=")
+VARIANT(STRING, std::string)

@@ -2,6 +2,33 @@
 #include "tokens.hpp"
 #include <iostream>
 
+void error_message(size_t line_number, const::std::string& error) {
+    std::cerr << "[line " << line_number << "] Error: " << error << std::endl;    
+}
+
+bool scan_string(Scanner& scanner, const char*& ptr) {
+    ++ptr;
+
+    bool found_end = false;
+    std::string value = "";
+    while(*ptr) {
+        if(*ptr == '"') {
+            found_end = true;
+            break;
+        }
+        value.push_back(*ptr);
+        ++ptr;
+    }
+
+    if(found_end) {
+        scanner.tokens.push_back(STRING {
+            .raw = '"' + value + '"',
+            .value = value
+        });
+    }
+
+    return found_end;
+}
 
 bool scan(Scanner& scanner, const std::string& file_content) {
     auto begin = file_content.data();
@@ -66,19 +93,28 @@ bool scan(Scanner& scanner, const std::string& file_content) {
                     scanner.tokens.push_back(GREATER{});
                 }
                 break;
+            }
+            case '"': {
+                if(!scan_string(scanner, begin)) {
+                    error_message(line_number, "Unterminated string.");
+                    lexical_error = true;
+                    goto eof;
+                }
+                break;
             }          
             default: {
                 if (std::isspace(c)) {
                     ++begin;
                     continue;
                 }
-                std::cerr << "[line " << line_number << "] " "Error: Unexpected character: " << c << std::endl;
+                error_message(line_number, std::string("Unexpected character: ") + c);
                 lexical_error = true;
             }
         }
         ++begin;
     }
 
+    eof: 
     scanner.tokens.push_back(EOF_TOKEN{});
 
     return lexical_error;
