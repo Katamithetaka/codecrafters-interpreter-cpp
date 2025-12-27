@@ -7,6 +7,13 @@
 struct EOF_TOKEN {};
 std::ostream& operator<<(std::ostream& os, const EOF_TOKEN& _);
 
+struct NUMBER {
+    std::string raw;
+    double value; 
+};
+std::ostream& operator<<(std::ostream& os, const NUMBER& _);
+
+
 #ifdef TOKEN_DEF
 
 #include "tokens.def.hpp"

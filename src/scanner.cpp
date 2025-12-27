@@ -1,5 +1,6 @@
 #include "scanner.hpp"
 #include "tokens.hpp"
+#include <cctype>
 #include <iostream>
 
 void error_message(size_t line_number, const::std::string& error) {
@@ -30,13 +31,31 @@ bool scan_string(Scanner& scanner, const char*& ptr) {
     return found_end;
 }
 
+void scan_number(Scanner& scanner, const char*& ptr) {
+
+    std::string value = "";
+    while(*ptr) {
+        if(*ptr != '.' && !std::isdigit(*ptr)) {
+            break;
+        }
+        value.push_back(*ptr);
+        ++ptr;
+    }
+
+    scanner.tokens.push_back(NUMBER {
+        .raw = value,
+        .value = std::stod(value)
+    });
+
+}
+
 bool scan(Scanner& scanner, const std::string& file_content) {
-    auto begin = file_content.data();
+    auto ptr = file_content.data();
     size_t line_number = 1;
 
     bool lexical_error = false;
-    while(*begin) {
-        auto& c = *begin;
+    while(*ptr) {
+        auto& c = *ptr;
         switch(c) {
             case '\n': ++line_number; break;
             case '(': scanner.tokens.push_back(LEFT_PAREN{}); break;
@@ -50,8 +69,8 @@ bool scan(Scanner& scanner, const std::string& file_content) {
             case '.': scanner.tokens.push_back(DOT{}); break;
             case ',': scanner.tokens.push_back(COMMA{}); break;
             case '/':  {
-                if((*(begin + 1) == '/')) {
-                    while(*begin && *(begin + 1) && *(begin + 1) != '\n') ++begin;
+                if((*(ptr + 1) == '/')) {
+                    while(*ptr && *(ptr + 1) && *(ptr + 1) != '\n') ++ptr;
                 }
                 else {    
                     scanner.tokens.push_back(SLASH{}); 
@@ -59,43 +78,43 @@ bool scan(Scanner& scanner, const std::string& file_content) {
                 break;
             }
             case '=': {
-                if (*(begin + 1) == '=') {
+                if (*(ptr + 1) == '=') {
                     scanner.tokens.push_back(EQUAL_EQUAL{});
-                    ++begin;
+                    ++ptr;
                 } else {
                     scanner.tokens.push_back(EQUAL{});
                 }
                 break;
             }
             case '!': {
-                if (*(begin + 1) == '=') {
+                if (*(ptr + 1) == '=') {
                     scanner.tokens.push_back(BANG_EQUAL{});
-                    ++begin;
+                    ++ptr;
                 } else {
                     scanner.tokens.push_back(BANG{});
                 }
                 break;
             }
             case '<': {
-                if (*(begin + 1) == '=') {
+                if (*(ptr + 1) == '=') {
                     scanner.tokens.push_back(LESS_EQUAL{});
-                    ++begin;
+                    ++ptr;
                 } else {
                     scanner.tokens.push_back(LESS{});
                 }
                 break;
             }
             case '>': {
-                if (*(begin + 1) == '=') {
+                if (*(ptr + 1) == '=') {
                     scanner.tokens.push_back(GREATER_EQUAL{});
-                    ++begin;
+                    ++ptr;
                 } else {
                     scanner.tokens.push_back(GREATER{});
                 }
                 break;
             }
             case '"': {
-                if(!scan_string(scanner, begin)) {
+                if(!scan_string(scanner, ptr)) {
                     error_message(line_number, "Unterminated string.");
                     lexical_error = true;
                     goto eof;
@@ -103,15 +122,19 @@ bool scan(Scanner& scanner, const std::string& file_content) {
                 break;
             }          
             default: {
+                if(std::isdigit(c)) {
+                    scan_number(scanner, ptr);
+                    continue;
+                }
                 if (std::isspace(c)) {
-                    ++begin;
+                    ++ptr;
                     continue;
                 }
                 error_message(line_number, std::string("Unexpected character: ") + c);
                 lexical_error = true;
             }
         }
-        ++begin;
+        ++ptr;
     }
 
     eof: 
