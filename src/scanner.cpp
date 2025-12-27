@@ -9,7 +9,8 @@ void scan(Scanner& scanner, const std::string& file_content) {
         switch(c) {
             case '(': scanner.tokens.push_back(LEFT_PAREN{}); break;
             case ')': scanner.tokens.push_back(RIGHT_PAREN{}); break;
-
+            case '{': scanner.tokens.push_back(LEFT_BRACE{}); break;
+            case '}': scanner.tokens.push_back(RIGHT_BRACE{}); break;
         }
         ++begin;
     }

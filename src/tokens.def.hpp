@@ -1,0 +1,35 @@
+#undef EMPTY_VARIANT
+#undef VARIANT
+
+#ifdef TOKEN_DEF
+    #define EMPTY_VARIANT(x, token) struct x{}; \
+    std::ostream& operator<<(std::ostream& os, const x& _) {\
+        return os << #x << " " << token << " " << "null";\
+    }
+
+    #define VARIANT(x, type) struct x { std::string raw; type value; }; \
+    std::ostream& operator<<(std::ostream& os, const x& _) {\
+        return os << #x << " " << raw << " " << value;\
+    }
+#else
+    #ifdef TOKEN_NAME
+        #define EMPTY_VARIANT(x, token) x,
+        #define VARIANT(x, type) x,
+    #else
+        #ifdef TOKEN_PROTO
+            #define EMPTY_VARIANT(x, token) struct x{}; \
+            std::ostream& operator<<(std::ostream& os, const x& _);
+            #define VARIANT(x, type) struct x { std::string raw; type value; }; \
+            std::ostream& operator<<(std::ostream& os, const x& _);
+        #else 
+            #define EMPTY_VARIANT(x, token) 
+            #define VARIANT(x, type) 
+        #endif
+    #endif
+#endif
+
+
+EMPTY_VARIANT(LEFT_PAREN, '(')
+EMPTY_VARIANT(RIGHT_PAREN, ')')
+EMPTY_VARIANT(LEFT_BRACE, '{')
+EMPTY_VARIANT(RIGHT_BRACE, '}')
