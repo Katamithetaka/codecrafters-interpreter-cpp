@@ -61,7 +61,7 @@ EvaluateResult EvaluateResult::apply(UnaryOp op) {
             }
             else {
                 return EvaluateResult {
-                    .value = true,
+                    .value = false,
                     .is_error = false
                 };
             }
