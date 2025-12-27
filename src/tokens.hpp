@@ -2,7 +2,7 @@
 
 #include <ostream>
 #include <variant>
-
+#include <unordered_map>
 
 
 
@@ -10,6 +10,8 @@
 #ifdef TOKEN_DEF
 
 #include "tokens.def.hpp"
+
+
 
 #undef TOKEN_DEF
 
@@ -19,11 +21,14 @@ typedef std::variant<
 > Token;
 #undef TOKEN_NAME
 
+
+
 #define TOKEN_DEF
 #else
 
 #define TOKEN_PROTO
     #include "tokens.def.hpp"
+    
 #undef TOKEN_PROTO
 
 
@@ -31,6 +36,25 @@ typedef std::variant<
 typedef std::variant<
     #include "tokens.def.hpp"
 > Token;
+
+const std::unordered_map<std::string, Token> KEYWORDS = {
+        {"and", AND{}},
+        {"class", CLASS{}},
+        {"else", ELSE{}},
+        {"false", FALSE{}},
+        {"for", FOR{}},
+        {"fun", FUN{}},
+        {"if", IF{}},
+        {"nil", NIL{}},
+        {"or", OR{}},
+        {"print", PRINT{}},
+        {"return", RETURN{}},
+        {"super", SUPER{}},
+        {"this", THIS{}},
+        {"true", TRUE{}},
+        {"var", VAR{}},
+        {"while", WHILE{}},
+};
 #undef TOKEN_NAME
 
 

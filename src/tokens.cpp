@@ -18,3 +18,8 @@ std::ostream& operator<<(std::ostream& os, const NUMBER& _) {
     os << "NUMBER " << _.raw << " " << s;
     return os;
 }
+
+std::ostream& operator<<(std::ostream& os, const IDENTIFIER& _) {
+    os << "IDENTIFIER " << _.raw <<  " null";
+    return os;
+}

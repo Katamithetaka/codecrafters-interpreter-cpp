@@ -2,6 +2,9 @@
 #undef VARIANT
 #undef EMPTY_VARIANT_NO_DEFAULT_OS
 #undef VARIANT_NO_DEFAULT_OS
+#undef TOKEN_LIST_BEGIN
+#undef TOKEN_LIST_END
+
 
 #ifdef TOKEN_DEF
     #define EMPTY_VARIANT(x, token) struct x{}; \
@@ -43,6 +46,7 @@
 
             #define EMPTY_VARIANT_NO_DEFAULT_OS(x)
             #define VARIANT_NO_DEFAULT_OS(x, type)
+
         #endif
     #endif
 #endif
@@ -59,7 +63,6 @@
 
 
 TOKEN_LIST_BEGIN
-
     EMPTY_VARIANT(LEFT_PAREN, '(')
     EMPTY_VARIANT(RIGHT_PAREN, ')')
     EMPTY_VARIANT(LEFT_BRACE, '{')
@@ -81,5 +84,21 @@ TOKEN_LIST_BEGIN
     EMPTY_VARIANT(GREATER_EQUAL, ">=")
     VARIANT(STRING, std::string)
     VARIANT_NO_DEFAULT_OS (NUMBER, double)
-    
+    VARIANT_NO_DEFAULT_OS(IDENTIFIER, std::nullptr_t)
+    EMPTY_VARIANT(AND, "and")
+    EMPTY_VARIANT(CLASS, "class")
+    EMPTY_VARIANT(ELSE, "else")
+    EMPTY_VARIANT(FALSE, "false")
+    EMPTY_VARIANT(FOR, "for")
+    EMPTY_VARIANT(FUN, "fun")
+    EMPTY_VARIANT(IF, "if")
+    EMPTY_VARIANT(NIL, "nil")
+    EMPTY_VARIANT(OR, "or")
+    EMPTY_VARIANT(PRINT, "print")
+    EMPTY_VARIANT(RETURN, "return")
+    EMPTY_VARIANT(SUPER, "super")
+    EMPTY_VARIANT(THIS, "this")
+    EMPTY_VARIANT(TRUE, "true")
+    EMPTY_VARIANT(VAR, "var")
+    EMPTY_VARIANT(WHILE, "while")
 TOKEN_LIST_END(EOF_TOKEN)

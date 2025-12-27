@@ -5,7 +5,7 @@
 
 struct Scanner {
     std::vector<Token> tokens;
-    
+
     Scanner() = default;
 };
 

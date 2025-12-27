@@ -3,6 +3,20 @@
 #include <cctype>
 #include <iostream>
 
+bool is_digit(char c) {
+    return c >= '0' && c <= '9';
+}
+
+bool is_alpha(char c) {
+    return (c >= 'a' && c <= 'z') ||
+           (c >= 'A' && c <= 'Z') ||
+            c == '_';
+}
+
+bool is_alphanumeric(char c) {
+    return is_alpha(c) || is_digit(c);
+}
+
 void error_message(size_t line_number, const::std::string& error) {
     std::cerr << "[line " << line_number << "] Error: " << error << std::endl;    
 }
@@ -35,7 +49,7 @@ void scan_number(Scanner& scanner, const char*& ptr) {
 
     std::string value = "";
     while(*ptr) {
-        if(*ptr != '.' && !std::isdigit(*ptr)) {
+        if(*ptr != '.' && !is_digit(*ptr)) {
             break;
         }
         value.push_back(*ptr);
@@ -48,6 +62,29 @@ void scan_number(Scanner& scanner, const char*& ptr) {
     });
 
 }
+
+void scan_identifier(Scanner& scanner, const char*& ptr) {
+    std::string value = "";
+    while(*ptr) {
+        if(!is_alphanumeric(*ptr)) {
+            break;
+        }
+        value.push_back(*ptr);
+        ++ptr;
+    }
+
+    if(KEYWORDS.contains(value)) {
+        scanner.tokens.push_back(KEYWORDS.at(value));
+    }
+    else {   
+        scanner.tokens.push_back(IDENTIFIER {
+            .raw = value,
+            .value = nullptr
+        });
+    }
+}
+
+
 
 bool scan(Scanner& scanner, const std::string& file_content) {
     auto ptr = file_content.data();
@@ -122,8 +159,12 @@ bool scan(Scanner& scanner, const std::string& file_content) {
                 break;
             }          
             default: {
-                if(std::isdigit(c)) {
+                if(is_digit(c)) {
                     scan_number(scanner, ptr);
+                    continue;
+                }
+                if(is_alpha(c)) {
+                    scan_identifier(scanner, ptr);
                     continue;
                 }
                 if (std::isspace(c)) {
