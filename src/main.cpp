@@ -7,6 +7,8 @@
 #include <string>
 
 #define LEXCIAL_ERROR 65
+#define PARSING_ERROR 65
+
 
 std::string read_file_contents(const std::string& filename);
 
@@ -53,7 +55,12 @@ int main(int argc, char *argv[]) {
 
         Parser parser;
         bool parse_error = parse(parser, scanner.tokens);
-        dump_parser(parser);
+        if(parse_error) {
+            return PARSING_ERROR;
+        }
+        else {
+            dump_parser(parser);
+        }
     }
     else {
         std::cerr << "Unknown command: " << command << std::endl;

@@ -22,54 +22,63 @@ struct __helper<void (T)> {
     using type = std::remove_const_t<std::remove_reference_t<T>>;
 };
 
-#define variant_if(variant, declaration) \
-    if (bool __X_CONCAT(variant_if_bool_, __LINE__) = true; auto * __X_CONCAT(variant_if_ptr_, __LINE__) = std::get_if<typename __helper<void ( (declaration) )>::type>(&(variant))) \
-        for (declaration = * __X_CONCAT(variant_if_ptr_, __LINE__); __X_CONCAT(variant_if_bool_, __LINE__);  __X_CONCAT(variant_if_bool_, __LINE__) = false)
+#define variant_if(variant, t, v) \
+    t v; \
+    if (std::holds_alternative<t>(variant)) { \
+        v = std::get<t>(variant); \
+    } \
+    if(std::holds_alternative<t>(variant))
+    
+
+    
+
+
 
 #define variant_switch(variant) if (auto &__variant_switch_v = (variant); true)
-#define variant_case(x) variant_if(__variant_switch_v, x)
+#define variant_case(t, v) variant_if(__variant_switch_v, t, v)
 
-#define literal_cases(x) std::optional<Literal> x = {};\
-variant_case(NUMBER _) x = Literal { .value = _.value }; \
-variant_case(STRING _) x = Literal { .value = _.value }; \
-variant_case(NIL _) x = Literal { .value = nullptr }; \
-variant_case(TRUE _) x = Literal { .value = true }; \
-variant_case(FALSE _) x = Literal { .value = false }; \
+#define literal_cases(x) std::optional<Literal> x = {}; \
+{ variant_case(NUMBER, _) x = Literal { .value = _.value }; } \
+{ variant_case(STRING, _) x = Literal { .value = _.value }; } \
+{ variant_case(NIL, _) x = Literal { .value = nullptr }; } \
+{ variant_case(TRUE, _) x = Literal { .value = true }; } \
+{ variant_case(FALSE, _) x = Literal { .value = false }; } \
 
 #define unary_operator_cases(x) std::optional<UnaryOp> x = {};\
-variant_case(MINUS _) x = UnaryOp::MINUS;\
-variant_case(BANG _) x = UnaryOp::BANG;
+{variant_case(MINUS, _) x = UnaryOp::MINUS;}\
+{variant_case(BANG, _) x = UnaryOp::BANG;}
 
 #define term_operator_cases(x) std::optional<OpType> x;\
-variant_case(PLUS _) x = OpType::PLUS;\
-variant_case(MINUS _) x = OpType::MINUS;\
+{variant_case(PLUS, _) x = OpType::PLUS;}\
+{variant_case(MINUS, _) x = OpType::MINUS;}\
 
 #define factor_operator_cases(x) std::optional<OpType> x;\
-variant_case(STAR _) x = OpType::STAR;\
-variant_case(SLASH _) x = OpType::SLASH;\
+{variant_case(STAR, _) x = OpType::STAR;}\
+{variant_case(SLASH, _) x = OpType::SLASH;}\
 
 #define comp_operator_cases(x) std::optional<OpType> x;\
-variant_case(LESS _) x = OpType::LESS;\
-variant_case(GREATER _) x = OpType::GREATER;\
-variant_case(GREATER_EQUAL _) x = OpType::GREATER_EQUAL;\
-variant_case(LESS_EQUAL _) x = OpType::LESS_EQUAL;
+{variant_case(LESS, _) x = OpType::LESS;}\
+{variant_case(GREATER, _) x = OpType::GREATER;}\
+{variant_case(GREATER_EQUAL, _) x = OpType::GREATER_EQUAL;}\
+{variant_case(LESS_EQUAL, _) x = OpType::LESS_EQUAL;}
 
 #define equality_operator_cases(x) std::optional<OpType> x;\
-variant_case(EQUAL_EQUAL _) x = OpType::EQUAL_EQUAL;\
-variant_case(BANG_EQUAL _) x = OpType::BANG_EQUAL;
+{variant_case(EQUAL_EQUAL, _) x = OpType::EQUAL_EQUAL;}\
+{variant_case(BANG_EQUAL, _) x = OpType::BANG_EQUAL;}
 
 
-#define binary_operator_cases(x) std::optional<OpType> x; variant_case(PLUS _) \
-variant_case(STAR _) x = OpType::STAR;\
-variant_case(SLASH _) x = OpType::SLASH;\
-variant_case(EQUAL_EQUAL _) x = OpType::EQUAL_EQUAL;\
-variant_case(BANG_EQUAL _) x = OpType::BANG_EQUAL;\
-variant_case(LESS _) x = OpType::LESS;\
-variant_case(GREATER _) x = OpType::GREATER;\
-variant_case(GREATER_EQUAL _) x = OpType::GREATER_EQUAL;\
-variant_case(LESS_EQUAL _) x = OpType::LESS_EQUAL;\
+#define binary_operator_cases(x) std::optional<OpType> x; \
+{variant_case(PLUS, _) x = OpType::PLUS;} \
+{variant_case(STAR, _) x = OpType::STAR;}\
+{variant_case(SLASH, _) x = OpType::SLASH;}\
+{variant_case(EQUAL_EQUAL, _) x = OpType::EQUAL_EQUAL;}\
+{variant_case(BANG_EQUAL, _) x = OpType::BANG_EQUAL;}\
+{variant_case(LESS, _) x = OpType::LESS;}\
+{variant_case(GREATER, _) x = OpType::GREATER;}\
+{variant_case(GREATER_EQUAL, _) x = OpType::GREATER_EQUAL;}\
+{variant_case(LESS_EQUAL, _) x = OpType::LESS_EQUAL;}\
 
-#define is_newline(token, x) bool x = false; {variant_switch(token) { variant_case(NEW_LINE _) { x = true; } } }
+#define is_newline(token, x) bool x = false; {variant_switch(token) { variant_case(NEW_LINE, _) { x = true; } } }
 
 template<typename T, typename... Args>
 bool check(const std::vector<Token>& tokens, size_t index) {
@@ -87,9 +96,10 @@ bool check(const std::vector<Token>& tokens, size_t index) {
 }
 
 template<typename T, typename... Args>
-bool match(const std::vector<Token>& tokens, size_t& index) {
+bool match(const std::vector<Token>& tokens, size_t& index, size_t& line) {
     if(check<NEW_LINE>(tokens, index)) {
         ++index;
+        ++line;
         return match<T, Args...>(tokens, index);
     }
 
@@ -106,7 +116,7 @@ bool match(const std::vector<Token>& tokens, size_t& index) {
 
 
 
-#define error_bail(token, message) error(token, message); return std::true_type{};
+#define error_bail(token, message) error(token, message, line); return std::true_type{};
 
 #define consume(tokens, index, token_type, message) if(index >= tokens.size() || !std::holds_alternative<token_type>(tokens[index])) {\
                 if(index >= tokens.size()) {\
@@ -125,32 +135,37 @@ bool match(const std::vector<Token>& tokens, size_t& index) {
     else { x = std::move(std::get<Expression>(name_v)); }
 
 
-void error(Token token, std::string message) {
+void error(Token token, std::string message, size_t& line) {
     std::cerr << message << std::endl;
     std::cerr << "(Found: " << token << ")" << std::endl;
 }
 
-std::variant<Expression, std::true_type> primary(const std::vector<Token>& tokens, size_t& index);
-std::variant<Expression, std::true_type> unary(const std::vector<Token>& tokens, size_t& index);
-std::variant<Expression, std::true_type> factor(const std::vector<Token>& tokens, size_t& index);
-std::variant<Expression, std::true_type> term(const std::vector<Token>& tokens, size_t& index);
-std::variant<Expression, std::true_type> comparison(const std::vector<Token>& tokens, size_t& index);
-std::variant<Expression, std::true_type> equality(const std::vector<Token>& tokens, size_t& index);
+std::variant<Expression, std::true_type> primary(const std::vector<Token>& tokens, size_t& index, size_t& line);
+std::variant<Expression, std::true_type> unary(const std::vector<Token>& tokens, size_t& index, size_t& line);
+std::variant<Expression, std::true_type> factor(const std::vector<Token>& tokens, size_t& index, size_t& line);
+std::variant<Expression, std::true_type> term(const std::vector<Token>& tokens, size_t& index, size_t& line);
+std::variant<Expression, std::true_type> comparison(const std::vector<Token>& tokens, size_t& index, size_t& line);
+std::variant<Expression, std::true_type> equality(const std::vector<Token>& tokens, size_t& index, size_t& line);
 
-std::variant<Expression, std::true_type> expression(const std::vector<Token>& tokens, size_t& index) {
-    return equality(tokens, index);
+std::variant<Expression, std::true_type> expression(const std::vector<Token>& tokens, size_t& index, size_t& line) {
+    return equality(tokens, index, line);
 }
 
-std::variant<Expression, std::true_type> equality(const std::vector<Token>& tokens, size_t& index) {
-    
-    early_bail(expr, comparison(tokens, index));
+std::variant<Expression, std::true_type> equality(const std::vector<Token>& tokens, size_t& index, size_t& line) {
+    early_bail(expr, comparison(tokens, index, line));
 
-    while(true) {
+    while(index < tokens.size()) {
         variant_switch(tokens[index]) {
+            variant_case(NEW_LINE, _) {
+                ++line;
+                ++index;
+                continue;
+            }
+
             equality_operator_cases(equality_v);
-            if(!equality_v) { goto equality_end; }
+            if(!equality_v) { break; }
             ++index;
-            early_bail(right, comparison(tokens, index));
+            early_bail(right, comparison(tokens, index, line));
             expr = BinaryExpression {
                 .left = std::make_unique<Expression>(std::move(expr)),
                 .right = std::make_unique<Expression>(std::move(right)),
@@ -159,21 +174,26 @@ std::variant<Expression, std::true_type> equality(const std::vector<Token>& toke
         }
     }
 
-    equality_end:
+    
 
     return expr;
 }
 
-std::variant<Expression, std::true_type> comparison(const std::vector<Token>& tokens, size_t& index) {
+std::variant<Expression, std::true_type> comparison(const std::vector<Token>& tokens, size_t& index, size_t& line) {
 
-    early_bail(expr, term(tokens, index));
+    early_bail(expr, term(tokens, index, line));
 
-    while(true) {
+    while(index < tokens.size()) {
         variant_switch(tokens[index]) {
+            variant_case(NEW_LINE, _) {
+                ++line;
+                ++index;
+                continue;
+            }
             comp_operator_cases(comparison_v);
-            if(!comparison_v) { goto comparison_end; }
+            if(!comparison_v) { break; }
             ++index;
-            early_bail(right, term(tokens, index));
+            early_bail(right, term(tokens, index, line));
             expr = BinaryExpression {
                 .left = std::make_unique<Expression>(std::move(expr)),
                 .right = std::make_unique<Expression>(std::move(right)),
@@ -182,21 +202,26 @@ std::variant<Expression, std::true_type> comparison(const std::vector<Token>& to
         }
     }
 
-    comparison_end:
+    
 
     return expr;
 }
 
-std::variant<Expression, std::true_type> term(const std::vector<Token>& tokens, size_t& index) {
+std::variant<Expression, std::true_type> term(const std::vector<Token>& tokens, size_t& index, size_t& line) {
 
-    early_bail(expr, factor(tokens, index));
+    early_bail(expr, factor(tokens, index, line));
 
-    while(true) {
+    while(index < tokens.size()) {
         variant_switch(tokens[index]) {
+            variant_case(NEW_LINE, _) {
+                ++line;
+                ++index;
+                continue;
+            }
             term_operator_cases(term_v);
-            if(!term_v) { goto term_end; }
+            if(!term_v) { break; }
             ++index;
-            early_bail(right, factor(tokens, index));
+            early_bail(right, factor(tokens, index, line));
             expr = BinaryExpression {
                 .left = std::make_unique<Expression>(std::move(expr)),
                 .right = std::make_unique<Expression>(std::move(right)),
@@ -205,22 +230,27 @@ std::variant<Expression, std::true_type> term(const std::vector<Token>& tokens, 
         }
     }
 
-    term_end:
+    
 
     return expr;
 }
 
 
-std::variant<Expression, std::true_type> factor(const std::vector<Token>& tokens, size_t& index) {
+std::variant<Expression, std::true_type> factor(const std::vector<Token>& tokens, size_t& index, size_t& line) {
 
-    early_bail(expr, unary(tokens, index));
+    early_bail(expr, unary(tokens, index, line));
 
-    while(true) {
+    while(index < tokens.size()) {
         variant_switch(tokens[index]) {
+            variant_case(NEW_LINE, _) {
+                ++line;
+                ++index;
+                continue;
+            }
             factor_operator_cases(factor_v);
-            if(!factor_v) { goto factor_end; }
+            if(!factor_v) { break; }
             ++index;
-            early_bail(right, unary(tokens, index));
+            early_bail(right, unary(tokens, index, line));
             expr = BinaryExpression {
                 .left = std::make_unique<Expression>(std::move(expr)),
                 .right = std::make_unique<Expression>(std::move(right)),
@@ -229,64 +259,92 @@ std::variant<Expression, std::true_type> factor(const std::vector<Token>& tokens
         }
     }
 
-    factor_end:
+    
 
     return expr;
 }
 
 
-std::variant<Expression, std::true_type> unary(const std::vector<Token>& tokens, size_t& index) {
+std::variant<Expression, std::true_type> unary(const std::vector<Token>& tokens, size_t& index, size_t& line) {
     if (index >= tokens.size() || std::holds_alternative<EOF_TOKEN>(tokens[index])) {
         error_bail(EOF_TOKEN{}, "Expected unary");
     }
 
-    variant_switch(tokens[index]) {
-        unary_operator_cases(unary_v);
-        if(unary_v) {
-            ++index;
-            early_bail(right, unary(tokens, index));
+    while(index < tokens.size()) {
+        variant_switch(tokens[index]) {
+            variant_case(NEW_LINE, _) {
+                ++line;
+                ++index;
+                continue;
+            }
+            unary_operator_cases(unary_v);
+            if(unary_v) {
+                ++index;
+                early_bail(right, unary(tokens, index, line));
 
-            return UnaryExpression {
-                .op = unary_v.value(),
-                .expression = std::make_unique<Expression>(std::move(right))
-            };
+                return UnaryExpression {
+                    .op = unary_v.value(),
+                    .expression = std::make_unique<Expression>(std::move(right))
+                };
+            }
+
+            break;
         }
     }
 
-    return primary(tokens, index);
+    return primary(tokens, index, line);
 }
 
-std::variant<Expression, std::true_type> primary(const std::vector<Token>& tokens, size_t& index) {
+std::variant<Expression, std::true_type> primary(const std::vector<Token>& tokens, size_t& index, size_t& line) {
     if (index >= tokens.size() || std::holds_alternative<EOF_TOKEN>(tokens[index])) {
         error_bail(EOF_TOKEN{}, "Expected primary");
     }
 
-    variant_switch(tokens[index]) {
-        literal_cases(literals);
-        if(literals.has_value()) {
-            ++index;
-            return literals.value();
-        }
+    while(index < tokens.size()) {
+        variant_switch(tokens[index]) {
+            variant_case(NEW_LINE, _) {
+                ++line;
+                ++index;
+                continue;
+            }
 
-        variant_case(LEFT_PAREN _) {
-            ++index;
-            early_bail(expr, expression(tokens, index));
-            consume(tokens, index, RIGHT_PAREN, "Expected ')' after expression");
-            return Grouping { 
-                .expression = std::make_unique<Expression>(std::move(expr))
-            };
-        }
+            literal_cases(literals);
+            if(literals.has_value()) {
+                ++index;
+                return literals.value();
+            }
 
-        error_bail(tokens[index], "Expected primary");
+            variant_case(LEFT_PAREN, __) {
+                ++index;
+                early_bail(expr, expression(tokens, index, line));
+                consume(tokens, index, RIGHT_PAREN, "Expected ')' after expression");
+                return Grouping { 
+                    .expression = std::make_unique<Expression>(std::move(expr))
+                };
+            }
+
+            error_bail(tokens[index], "Expected primary");
+        }
     }
+
+    return std::true_type{};
+
 }
 
 
 bool parse(Parser& parser, const std::vector<Token>& tokens) {
     size_t line_number = 0;
     size_t index = 0;
-    early_bail(expr, expression(tokens, index));
-    parser.expr.push_back(std::move(expr));
+    auto expr = expression(tokens, index, line_number);
+
+    if(std::holds_alternative<std::true_type>(expr)) {
+        return true;
+    }
+
+    else {
+        auto v = std::move(std::get<Expression>(expr));
+        parser.expr.push_back(std::move(v));
+    }
     return false;
 }
 
@@ -327,24 +385,29 @@ std::ostream& operator<<(std::ostream& os, const UnaryOp& op) {
 
 std::ostream& operator<<(std::ostream& os, const Literal& literal) {
     variant_switch(literal.value) {
-        variant_case(double v) {
-            std::ostringstream tmp;
-            tmp << std::setprecision(15) << std::defaultfloat << v;
+        {
+            variant_case(double, v) {
+                std::ostringstream tmp;
+                tmp << std::setprecision(15) << std::defaultfloat << v;
 
-            std::string s = tmp.str();
-            if (s.find('.') == std::string::npos) {
-                s += ".0";
+                std::string s = tmp.str();
+                if (s.find('.') == std::string::npos) {
+                    s += ".0";
+                }
+                return os << s;
             }
-            return os << s;
         }
-        variant_case(std::nullptr_t _) {
+        variant_case(std::nullptr_t, _) {
             return os << "nil";
         }
-        variant_case(const std::string& v) {
-            return os << v;
+        if(std::holds_alternative<std::string>(__variant_switch_v)) {
+            os << std::get<std::string>(__variant_switch_v);
         }
-        variant_case(bool v)  {
-            return os << std::boolalpha << v;
+
+        {
+            variant_case(bool, v)  {
+                return os << std::boolalpha << v;
+            }
         }
     }
 
