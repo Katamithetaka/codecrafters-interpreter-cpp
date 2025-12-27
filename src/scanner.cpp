@@ -29,7 +29,7 @@ bool scan(Scanner& scanner, const std::string& file_content) {
                 } else {
                     scanner.tokens.push_back(EQUAL{});
                 }
-
+                break;
             }
             case '\n': ++line_number; break;
             default: {
