@@ -1,3 +1,4 @@
+#include "scanner.hpp"
 #include <cstring>
 #include <fstream>
 #include <iostream>
@@ -26,11 +27,9 @@ int main(int argc, char *argv[]) {
         
         // TODO: Uncomment the code below to pass the first stage
         
-        // if (!file_contents.empty()) {
-        //     std::cerr << "Scanner not implemented" << std::endl;
-        //     return 1;
-        // }
-        std::cout << "EOF  null" << std::endl; // Placeholder, replace this line when implementing the scanner
+        Scanner scanner;
+        scan(scanner, file_contents);
+        dump_scanner(scanner);
         
     } else {
         std::cerr << "Unknown command: " << command << std::endl;
