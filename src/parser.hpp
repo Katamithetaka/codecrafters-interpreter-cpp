@@ -1,6 +1,7 @@
 #pragma once
 
 #include "tokens.hpp"
+#include <cstddef>
 #include <memory>
 #include <variant>
 #include <string>
@@ -26,23 +27,40 @@ enum class UnaryOp {
     BANG
 };
 
+struct EvaluateResult {
+    std::variant<std::string, double, bool, std::nullptr_t> value;
+    bool is_error;
+
+    EvaluateResult apply(OpType op, EvaluateResult& right);
+    EvaluateResult apply(UnaryOp op);
+
+};
+std::ostream& operator<<(std::ostream& os, const EvaluateResult& ev);
+
+
 struct BinaryExpression {
     std::unique_ptr<Expression> left;
     std::unique_ptr<Expression> right;
     OpType op;
+
+    EvaluateResult evaluate() const;
 };
 
 struct UnaryExpression {
     UnaryOp op;
     std::unique_ptr<Expression> expression;
+    EvaluateResult evaluate() const;
 };
 
 struct Grouping {
     std::unique_ptr<Expression> expression;
+    EvaluateResult evaluate() const;
 };
 
 struct Literal {
     std::variant<std::string, double, bool, std::nullptr_t> value;
+
+    EvaluateResult evaluate() const;
 };
 
 struct Expression {
@@ -67,6 +85,11 @@ struct Expression {
         expr = std::move(expression);
     }
 
+    EvaluateResult evaluate() const {
+        return std::visit([](const auto& ev) {
+            return ev.evaluate();
+        }, expr);
+    }
 };
 
 std::ostream& operator<<(std::ostream& os, const BinaryExpression&);

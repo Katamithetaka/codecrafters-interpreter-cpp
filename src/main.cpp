@@ -8,6 +8,7 @@
 
 #define LEXCIAL_ERROR 65
 #define PARSING_ERROR 65
+#define RUNTIME_ERROR 70
 
 
 std::string read_file_contents(const std::string& filename);
@@ -61,6 +62,33 @@ int main(int argc, char *argv[]) {
         else {
             dump_parser(parser);
         }
+    }
+
+    else if(command == "evaluate") {
+        std::string file_contents = read_file_contents(argv[2]);
+        
+        // TODO: Uncomment the code below to pass the first stage
+        
+        Scanner scanner;
+        bool scan_error = scan(scanner, file_contents);
+
+        if(scan_error) {
+            return LEXCIAL_ERROR;
+        }
+
+        Parser parser;
+        bool parse_error = parse(parser, scanner.tokens);
+        if(parse_error) {
+            return PARSING_ERROR;
+        }
+
+        auto result = parser.expr[0].evaluate();
+
+        if(result.is_error) {
+            return RUNTIME_ERROR;
+        }
+
+        std::cout << result << std::endl;
     }
     else {
         std::cerr << "Unknown command: " << command << std::endl;
