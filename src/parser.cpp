@@ -55,6 +55,20 @@ bool parse(Parser& parser, const std::vector<Token>& tokens) {
                     }
                 });
             }
+            variant_case(NUMBER _) {
+                parser.expr.push_back(Expression {
+                    .expr = Literal {
+                        .value = _.value
+                    }
+                });
+            }
+            variant_case(STRING _) {
+                parser.expr.push_back(Expression {
+                    .expr = Literal {
+                        .value = _.value
+                    }
+                });
+            }
         }
 
         ++ptr;
