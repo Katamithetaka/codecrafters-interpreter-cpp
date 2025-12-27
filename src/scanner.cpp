@@ -22,6 +22,15 @@ bool scan(Scanner& scanner, const std::string& file_content) {
             case ';': scanner.tokens.push_back(SEMICOLON{}); break;
             case '.': scanner.tokens.push_back(DOT{}); break;
             case ',': scanner.tokens.push_back(COMMA{}); break;
+            case '=': {
+                if (*(begin + 1) == '=') {
+                    scanner.tokens.push_back(EQUAL_EQUAL{});
+                    ++begin;
+                } else {
+                    scanner.tokens.push_back(EQUAL{});
+                }
+
+            }
             case '\n': ++line_number; break;
             default: {
                 if (std::isspace(c)) {
