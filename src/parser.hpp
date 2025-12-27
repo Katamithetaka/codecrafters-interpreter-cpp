@@ -46,7 +46,27 @@ struct Literal {
 };
 
 struct Expression {
+
     std::variant<BinaryExpression, UnaryExpression, Grouping, Literal> expr;
+
+    Expression(){}
+
+    Expression(const Literal& literal) {
+        expr = literal;
+    }
+
+    Expression(UnaryExpression&& literal) {
+        expr = std::move(literal);
+    }
+
+    Expression(Grouping&& grouping) {
+        expr = std::move(grouping);
+    }
+
+    Expression(BinaryExpression&& expression) {
+        expr = std::move(expression);
+    }
+
 };
 
 std::ostream& operator<<(std::ostream& os, const BinaryExpression&);
