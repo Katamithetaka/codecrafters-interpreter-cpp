@@ -2,6 +2,7 @@
 #include "expression.hpp"
 #include "statement.hpp"
 #include <iostream>
+#include <variant>
 
 void Interpreter::declare_variable(std::string key, ValueType value) {
     scopes.back().variables.insert_or_assign(std::move(key), std::move(value));
@@ -75,6 +76,32 @@ bool run(Interpreter* interpreter, const BlockStatement& statement) {
     }
 
     interpreter->pop_scope();
+
+    return false;
+}
+
+bool run(Interpreter* interpreter, const ConditionalChainStatement& statement) {
+    
+    for(auto& v: statement.statements) {
+        interpreter->push_scope();
+        auto result = v.expression.evaluate(interpreter);
+        if(result.is_error) return result.is_error;
+        auto jump = result.apply(UnaryOp::BANG );
+        if(jump.is_error || !std::holds_alternative<bool>(jump.value)) {
+            return true; // virtually unreachable
+        
+        }
+        
+        if(!std::get<bool>(jump.value)) {
+            bool result = run(interpreter, *v.statement);
+            interpreter->pop_scope();
+            return result;
+        }
+        else {
+            interpreter->pop_scope();
+            continue;
+        }
+    }
 
     return false;
 }

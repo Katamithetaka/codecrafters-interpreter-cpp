@@ -428,6 +428,59 @@ std::variant<Statement, std::true_type> block(const std::vector<Token>& tokens, 
     return block;
 }
 
+std::variant<Statement, std::true_type> if_statement(const std::vector<Token>& tokens, size_t& index, size_t& line) {
+    ConditionalChainStatement block{};
+
+    consume(tokens, index, LEFT_PAREN, "Couldn't find condition '(' for if statement");
+    early_bail(expression_v, expression(tokens, index, line));
+    consume(tokens, index, RIGHT_PAREN, "Couldn't find end condition ')' for if statement");
+    
+    auto result = statement(tokens, index, line);
+   
+    if(std::holds_alternative<std::true_type>(result)) return std::true_type{};
+
+    block.statements.push_back(std::move(ConditionalStatement {
+        .statement = std::make_unique<Statement>(std::move(std::get<Statement>(result))),
+        .expression = std::move(expression_v),
+    }));
+    
+    bool found_single_else_already = false;
+    while(std::holds_alternative<ELSE>(peek_next(tokens, index, line))) {
+        ++index;
+        if(!found_single_else_already && std::holds_alternative<IF>(peek_next(tokens, index, line)))  {
+            ++index; 
+            consume(tokens, index, LEFT_PAREN, "Couldn't find condition '(' for if statement");
+            early_bail(expression_v, expression(tokens, index, line));
+            consume(tokens, index, RIGHT_PAREN, "Couldn't find end condition ')' for if statement");
+            
+            auto result = statement(tokens, index, line);
+        
+            if(std::holds_alternative<std::true_type>(result)) return std::true_type{};
+
+            block.statements.push_back(std::move(ConditionalStatement {
+                .statement = std::make_unique<Statement>(std::move(std::get<Statement>(result))),
+                .expression = std::move(expression_v),
+            }));    
+        }
+        else if(!found_single_else_already) {
+            found_single_else_already = true;
+
+            auto result = statement(tokens, index, line);
+            if(std::holds_alternative<std::true_type>(result)) return std::true_type{};
+            block.statements.push_back({
+                .statement = std::make_unique<Statement>(std::move(std::get<Statement>(result))),
+                .expression = Literal {
+                    .value = true
+                },
+            });
+        }
+        else {
+            error(ELSE{}, "Unexpected else statement after another else.", line);
+        }
+    }
+    return block;
+}
+
 
 std::variant<Statement, std::true_type> statement(const std::vector<Token>& tokens, size_t& index, size_t& line) {
     if(index >= tokens.size() || std::holds_alternative<EOF_TOKEN>(tokens[index])) {
@@ -449,6 +502,10 @@ std::variant<Statement, std::true_type> statement(const std::vector<Token>& toke
     if(std::holds_alternative<LEFT_BRACE>(peek_next(tokens, index, line))) {
         ++index;
         return block(tokens, index, line);
+    }
+    if(std::holds_alternative<IF>(peek_next(tokens, index, line))) {
+        ++index;
+        return if_statement(tokens, index, line);
     }
 
 

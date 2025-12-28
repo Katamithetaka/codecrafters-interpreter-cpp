@@ -35,9 +35,19 @@ struct BlockStatement {
     EvaluateResult evaluate(Interpreter* i) const;
 };
 
+struct ConditionalStatement {
+    std::unique_ptr<Statement> statement;
+    Expression expression;
+};
+
+struct ConditionalChainStatement {
+    std::vector<ConditionalStatement> statements;
+
+    EvaluateResult evaluate(Interpreter* i) const;
+};
 
 struct Statement {
-    std::variant<PrintStatement, ExpressionStatement, VariableDeclarationStatement, BlockStatement> statement;
+    std::variant<PrintStatement, ExpressionStatement, VariableDeclarationStatement, BlockStatement, ConditionalChainStatement> statement;
 
     Statement(PrintStatement p) {
         statement = std::move(p);
@@ -54,6 +64,10 @@ struct Statement {
     Statement(BlockStatement v) {
         statement = std::move(v);
     }
+
+    Statement(ConditionalChainStatement v) {
+        statement = std::move(v);
+    }
 };
 
 std::ostream& operator<<(std::ostream& os, const ExpressionStatement& statement);
@@ -61,3 +75,5 @@ std::ostream& operator<<(std::ostream& os, const PrintStatement& statement);
 std::ostream& operator<<(std::ostream& os, const BlockStatement& statement);
 std::ostream& operator<<(std::ostream& os, const VariableDeclarationStatement& statement);
 std::ostream& operator<<(std::ostream& os, const Statement& statement);
+std::ostream& operator<<(std::ostream& os, const ConditionalStatement& statement);
+std::ostream& operator<<(std::ostream& os, const ConditionalChainStatement& statement);
