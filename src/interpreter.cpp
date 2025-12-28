@@ -3,7 +3,8 @@
 #include <iostream>
 
 bool run(const ExpressionStatement& statement) {
-    return false;
+    auto result = statement.evaluate();
+    return result.is_error;
 }
 
 bool run(const PrintStatement& statement) {
@@ -23,6 +24,9 @@ bool run(Interpreter& interpreter, const std::vector<Statement>& statements) {
     bool error = false;
     for(auto& statement: statements) {
         error = error || run(statement);
+        if(error) {
+            return error;
+        }
     }
 
     return false;
