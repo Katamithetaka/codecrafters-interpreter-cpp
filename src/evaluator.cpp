@@ -6,6 +6,16 @@
 #include <ios>
 #include <variant>
 
+EvaluateResult error(std::string error) {
+    std::cerr << error << std::endl;
+    return EvaluateResult {
+        .value = nullptr,
+        .is_error = true,
+    };
+}
+
+
+
 EvaluateResult BinaryExpression::evaluate(Interpreter* _) const {
     auto l = left->evaluate(_);
     auto r = right->evaluate(_);
@@ -37,10 +47,7 @@ EvaluateResult EvaluateResult::apply(UnaryOp op) {
     switch(op) {
         case UnaryOp::MINUS:     
             if(!std::holds_alternative<double>(value)) {
-                return EvaluateResult {
-                    .value = nullptr,
-                    .is_error = true,
-                };
+                return error("Unary operator '-' requires a number");
             }
             else {
                 return EvaluateResult {
@@ -69,9 +76,7 @@ EvaluateResult EvaluateResult::apply(UnaryOp op) {
             }
     }
 
-    return EvaluateResult {
-        .is_error = true,
-    };
+    return error("Unknown unary operator (unreachable)");
 }
 
 
@@ -83,9 +88,7 @@ EvaluateResult EvaluateResult::apply(OpType op, EvaluateResult& ev) {
     switch(op) {
         case OpType::MINUS:     
             if(!std::holds_alternative<double>(value) || !std::holds_alternative<double>(ev.value)) {
-                return EvaluateResult {
-                    .is_error = true
-                };
+                return error("Operands must both be numbers");
             }
             else {
                 return EvaluateResult {
@@ -95,9 +98,7 @@ EvaluateResult EvaluateResult::apply(OpType op, EvaluateResult& ev) {
             }
         case OpType::PLUS: 
             if(value.index() != ev.value.index()) {
-                return EvaluateResult {
-                    .is_error = true
-                };
+                return error("Operands for '+' must both be numbers or both be strings");
             }
 
             if(std::holds_alternative<double>(value)) {
@@ -113,15 +114,11 @@ EvaluateResult EvaluateResult::apply(OpType op, EvaluateResult& ev) {
                 };
             }
             else {
-                return EvaluateResult {
-                    .is_error = true
-                };
+                return error("Operands for '+' must both be numbers or both be strings");
             }
         case OpType::STAR:
             if(value.index() != ev.value.index() || !std::holds_alternative<double>(value)) {
-                return EvaluateResult {
-                    .is_error = true
-                };
+                return error("Operands for '*' must both be numbers");
             }
 
             return EvaluateResult {
@@ -130,9 +127,8 @@ EvaluateResult EvaluateResult::apply(OpType op, EvaluateResult& ev) {
             };
         case OpType::SLASH:
             if(value.index() != ev.value.index() || !std::holds_alternative<double>(value)) {
-                return EvaluateResult {
-                    .is_error = true
-                };
+                return error("Operands for '/' must both be numbers");
+
             }
 
             return EvaluateResult {
@@ -151,9 +147,8 @@ EvaluateResult EvaluateResult::apply(OpType op, EvaluateResult& ev) {
             };
         case OpType::GREATER:
             if(value.index() != ev.value.index() || !std::holds_alternative<double>(value)) {
-                return EvaluateResult {
-                    .is_error = true
-                };
+                return error("Operands for '>' must both be numbers");
+
             }
 
             return EvaluateResult {
@@ -162,9 +157,8 @@ EvaluateResult EvaluateResult::apply(OpType op, EvaluateResult& ev) {
             };
         case OpType::LESS:
             if(value.index() != ev.value.index() || !std::holds_alternative<double>(value)) {
-                return EvaluateResult {
-                    .is_error = true
-                };
+                return error("Operands for '<' must both be numbers");
+
             }
 
             return EvaluateResult {
@@ -173,9 +167,8 @@ EvaluateResult EvaluateResult::apply(OpType op, EvaluateResult& ev) {
             };
         case OpType::GREATER_EQUAL:
             if(value.index() != ev.value.index() || !std::holds_alternative<double>(value)) {
-                return EvaluateResult {
-                    .is_error = true
-                };
+                return error("Operands for '>=' must both be numbers");
+
             }
 
             return EvaluateResult {
@@ -184,9 +177,8 @@ EvaluateResult EvaluateResult::apply(OpType op, EvaluateResult& ev) {
             };
         case OpType::LESS_EQUAL:
             if(value.index() != ev.value.index() || !std::holds_alternative<double>(value)) {
-                return EvaluateResult {
-                    .is_error = true
-                };
+                return error("Operands for '<=' must both be numbers");
+
             }
 
             return EvaluateResult {
@@ -196,9 +188,7 @@ EvaluateResult EvaluateResult::apply(OpType op, EvaluateResult& ev) {
     }
 
 
-    return EvaluateResult {
-        .is_error = true,
-    };
+    return error("Invalid binary operator (unreachable)");
 }
 
 std::ostream& operator<<(std::ostream& os, const EvaluateResult& ev) {
@@ -222,13 +212,12 @@ std::ostream& operator<<(std::ostream& os, const EvaluateResult& ev) {
 
 EvaluateResult Identifier::evaluate(Interpreter* interpreter) const {
     if(interpreter) {
-        return interpreter->get_identifier(this->name);
+        auto result = interpreter->get_identifier(this->name);
+        if(result.is_error) return error("Unknown identifier " + this->name);
+        return result;
     }
     else {
-        return EvaluateResult {
-            .value = nullptr,
-            .is_error = true,
-        };
+        return error("Tried to fetch identifier without a interpreter instance.");
     }
 }
 

@@ -120,7 +120,8 @@ bool match(const std::vector<Token>& tokens, size_t& index, size_t& line) {
 
 #define error_bail(token, message) error(token, message, line); return std::true_type{};
 
-#define consume(tokens, index, token_type, message) if(index >= tokens.size() || !std::holds_alternative<token_type>(tokens[index])) {\
+#define consume(tokens, index, token_type, message) \
+            if(!std::holds_alternative<token_type>(peek_next(tokens, index, line))) {\
                 if(index >= tokens.size()) {\
                     error_bail(EOF_TOKEN{}, message);\
                 }\
@@ -129,6 +130,12 @@ bool match(const std::vector<Token>& tokens, size_t& index, size_t& line) {
                 }\
             }\
             ++index;
+
+
+const Token& peek_next(const std::vector<Token>& tokens, size_t& index, size_t& line) {
+    while(std::holds_alternative<NEW_LINE>(tokens[index])) { ++index; ++line; }\
+    return index < tokens.size() ? tokens[index] : tokens[tokens.size() - 1];
+} 
 
 
 #define early_bail(x, value) Expression x;\
@@ -156,13 +163,9 @@ std::variant<Expression, std::true_type> expression(const std::vector<Token>& to
 std::variant<Expression, std::true_type> equality(const std::vector<Token>& tokens, size_t& index, size_t& line) {
     early_bail(expr, comparison(tokens, index, line));
 
-    while(index < tokens.size()) {
-        variant_switch(tokens[index]) {
-            variant_case(NEW_LINE, _) {
-                ++line;
-                ++index;
-                continue;
-            }
+    while(!std::holds_alternative<EOF_TOKEN>(peek_next(tokens, index, line))) {
+        variant_switch(peek_next(tokens, index, line)) {
+
 
             equality_operator_cases(equality_v);
             if(!equality_v) { break; }
@@ -185,13 +188,9 @@ std::variant<Expression, std::true_type> comparison(const std::vector<Token>& to
 
     early_bail(expr, term(tokens, index, line));
 
-    while(index < tokens.size()) {
-        variant_switch(tokens[index]) {
-            variant_case(NEW_LINE, _) {
-                ++line;
-                ++index;
-                continue;
-            }
+    while(!std::holds_alternative<EOF_TOKEN>(peek_next(tokens, index, line))) {
+        variant_switch(peek_next(tokens, index, line)) {
+
             comp_operator_cases(comparison_v);
             if(!comparison_v) { break; }
             ++index;
@@ -213,13 +212,9 @@ std::variant<Expression, std::true_type> term(const std::vector<Token>& tokens, 
 
     early_bail(expr, factor(tokens, index, line));
 
-    while(index < tokens.size()) {
-        variant_switch(tokens[index]) {
-            variant_case(NEW_LINE, _) {
-                ++line;
-                ++index;
-                continue;
-            }
+    while(!std::holds_alternative<EOF_TOKEN>(peek_next(tokens, index, line))) {
+        variant_switch(peek_next(tokens, index, line)) {
+
             term_operator_cases(term_v);
             if(!term_v) { break; }
             ++index;
@@ -242,13 +237,10 @@ std::variant<Expression, std::true_type> factor(const std::vector<Token>& tokens
 
     early_bail(expr, unary(tokens, index, line));
 
-    while(index < tokens.size()) {
-        variant_switch(tokens[index]) {
-            variant_case(NEW_LINE, _) {
-                ++line;
-                ++index;
-                continue;
-            }
+    while(!std::holds_alternative<EOF_TOKEN>(peek_next(tokens, index, line))) {
+        variant_switch(peek_next(tokens, index, line)) {
+
+
             factor_operator_cases(factor_v);
             if(!factor_v) { break; }
             ++index;
@@ -272,13 +264,8 @@ std::variant<Expression, std::true_type> unary(const std::vector<Token>& tokens,
         error_bail(EOF_TOKEN{}, "Expected unary");
     }
 
-    while(index < tokens.size()) {
-        variant_switch(tokens[index]) {
-            variant_case(NEW_LINE, _) {
-                ++line;
-                ++index;
-                continue;
-            }
+    while(!std::holds_alternative<EOF_TOKEN>(peek_next(tokens, index, line))) {
+        variant_switch(peek_next(tokens, index, line)) {
             unary_operator_cases(unary_v);
             if(unary_v) {
                 ++index;
@@ -302,13 +289,9 @@ std::variant<Expression, std::true_type> identifier(const std::vector<Token>& to
         error_bail(EOF_TOKEN{}, "Expected identifier");
     }
 
-    while(index < tokens.size()) {
-        variant_switch(tokens[index]) {
-            variant_case(NEW_LINE, _) {
-                ++line;
-                ++index;
-                continue;
-            }
+    while(!std::holds_alternative<EOF_TOKEN>(peek_next(tokens, index, line))) {
+        variant_switch(peek_next(tokens, index, line)) {
+
 
             variant_case(IDENTIFIER, identifier_token)  {
                 ++index;
@@ -330,13 +313,9 @@ std::variant<Expression, std::true_type> primary(const std::vector<Token>& token
         error_bail(EOF_TOKEN{}, "Expected primary");
     }
 
-    while(index < tokens.size()) {
-        variant_switch(tokens[index]) {
-            variant_case(NEW_LINE, _) {
-                ++line;
-                ++index;
-                continue;
-            }
+    while(!std::holds_alternative<EOF_TOKEN>(peek_next(tokens, index, line))) {
+        variant_switch(peek_next(tokens, index, line)) {
+
 
             literal_cases(literals);
             if(literals.has_value()) {
@@ -388,13 +367,29 @@ std::variant<Statement, std::true_type> expr_statement(const std::vector<Token>&
 
 std::variant<Statement, std::true_type> variable_declare_statement(const std::vector<Token>& tokens, size_t& index, size_t& line) {
     early_bail(ident, identifier(tokens, index, line));
-    consume(tokens, index, EQUAL, "Expect '=' after identifier.");
-    early_bail(expr, expression(tokens, index, line));
-    consume(tokens, index, SEMICOLON, "Expect ';' after expression.");
-    return VariableDeclarationStatement{
-        .identifier = std::move(std::get<Identifier>(ident.expr)),
-        .value = std::move(expr)
-    };
+
+    if(index < tokens.size() && std::holds_alternative<EQUAL>(peek_next(tokens, index, line))) {
+        consume(tokens, index, EQUAL, "Expect '=' after identifier.");
+        early_bail(expr, expression(tokens, index, line));
+        consume(tokens, index, SEMICOLON, "Expect ';' after expression.");
+
+        return VariableDeclarationStatement{
+            .identifier = std::move(std::get<Identifier>(ident.expr)),
+            .value = std::move(expr)
+        };
+    }
+
+    else {
+        consume(tokens, index, SEMICOLON, "Expect ';' after expression.");
+
+        return VariableDeclarationStatement{
+            .identifier = std::move(std::get<Identifier>(ident.expr)),
+            .value = std::move(Literal {
+                .value = nullptr
+            })
+        };
+    }
+
 }
 
 std::variant<Statement, std::true_type> statement(const std::vector<Token>& tokens, size_t& index, size_t& line) {
@@ -402,18 +397,14 @@ std::variant<Statement, std::true_type> statement(const std::vector<Token>& toke
         error_bail(EOF_TOKEN{}, "Expected statement");
     }
 
-    while(std::holds_alternative<NEW_LINE>(tokens[index])) {
-        ++index;
-        ++line;
-    }
 
-    if(std::holds_alternative<PRINT>(tokens[index])) {
+    if(std::holds_alternative<PRINT>(peek_next(tokens, index, line))) {
         ++index;
         return print_statement(tokens, index, line);
     }
 
 
-    if(std::holds_alternative<VAR>(tokens[index])) {
+    if(std::holds_alternative<VAR>(peek_next(tokens, index, line))) {
         ++index;
         return variable_declare_statement(tokens, index, line);
     }
@@ -427,7 +418,7 @@ bool parse(Parser& parser, const std::vector<Token>& tokens) {
     size_t line_number = 0;
     size_t index = 0;
 
-    while(index < tokens.size() && !std::holds_alternative<EOF_TOKEN>(tokens[index])) {
+    while(!std::holds_alternative<EOF_TOKEN>(peek_next(tokens, index, line_number))) {
 
         auto expr = statement(tokens, index, line_number);
         
