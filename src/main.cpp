@@ -97,7 +97,7 @@ int main(int argc, char *argv[]) {
             return PARSING_ERROR;
         }
 
-        auto result = std::get<Expression>(parse_error).evaluate();
+        auto result = std::get<Expression>(parse_error).evaluate(nullptr);
 
         if(result.is_error) {
             std::cerr << "runtime error";
@@ -123,6 +123,7 @@ int main(int argc, char *argv[]) {
         if(parse_error) {
             return PARSING_ERROR;
         }
+
 
         Interpreter interpreter;
         bool run_error = run(interpreter, parser.expr);

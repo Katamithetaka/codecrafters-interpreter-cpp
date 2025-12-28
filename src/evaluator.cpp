@@ -1,30 +1,32 @@
-#include "parser.hpp"
+#include "expression.hpp"
+#include "interpreter.hpp"
 #include <cstddef>
 #include <iomanip>
+#include <iostream>
 #include <ios>
 #include <variant>
 
-EvaluateResult BinaryExpression::evaluate() const {
-    auto l = left->evaluate();
-    auto r = right->evaluate();
+EvaluateResult BinaryExpression::evaluate(Interpreter* _) const {
+    auto l = left->evaluate(_);
+    auto r = right->evaluate(_);
 
     return l.apply(op, r);
 }
 
-EvaluateResult UnaryExpression::evaluate() const {
-    auto r = expression->evaluate();
+EvaluateResult UnaryExpression::evaluate(Interpreter* _) const {
+    auto r = expression->evaluate(_);
     return r.apply(op);
 }
 
-EvaluateResult Literal::evaluate() const {
+EvaluateResult Literal::evaluate(Interpreter* _) const {
     return EvaluateResult {
         .value = value,
         .is_error = false
     };
 }
 
-EvaluateResult Grouping::evaluate() const {
-    return expression->evaluate();
+EvaluateResult Grouping::evaluate(Interpreter* _) const {
+    return expression->evaluate(_);
 }
 
 EvaluateResult EvaluateResult::apply(UnaryOp op) {
@@ -217,3 +219,16 @@ std::ostream& operator<<(std::ostream& os, const EvaluateResult& ev) {
 
     return os;
 }
+
+EvaluateResult Identifier::evaluate(Interpreter* interpreter) const {
+    if(interpreter) {
+        return interpreter->get_identifier(this->name);
+    }
+    else {
+        return EvaluateResult {
+            .value = nullptr,
+            .is_error = true,
+        };
+    }
+}
+

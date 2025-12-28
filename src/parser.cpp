@@ -1,4 +1,5 @@
 #include "parser.hpp"
+#include "expression.hpp"
 #include "statement.hpp"
 #include "tokens.hpp"
 #include <cstddef>
@@ -131,9 +132,9 @@ bool match(const std::vector<Token>& tokens, size_t& index, size_t& line) {
 
 
 #define early_bail(x, value) Expression x;\
-    auto name_v = value;\
-    if(std::holds_alternative<std::true_type>(name_v)) { return std::true_type(); } \
-    else { x = std::move(std::get<Expression>(name_v)); }
+    auto name_ ## x = value;\
+    if(std::holds_alternative<std::true_type>(name_ ## x)) { return std::true_type(); } \
+    else { x = std::move(std::get<Expression>(name_ ## x)); }
 
 
 void error(Token token, std::string message, size_t& line) {
@@ -296,6 +297,34 @@ std::variant<Expression, std::true_type> unary(const std::vector<Token>& tokens,
     return primary(tokens, index, line);
 }
 
+std::variant<Expression, std::true_type> identifier(const std::vector<Token>& tokens, size_t& index, size_t& line) {
+    if (index >= tokens.size() || std::holds_alternative<EOF_TOKEN>(tokens[index])) {
+        error_bail(EOF_TOKEN{}, "Expected identifier");
+    }
+
+    while(index < tokens.size()) {
+        variant_switch(tokens[index]) {
+            variant_case(NEW_LINE, _) {
+                ++line;
+                ++index;
+                continue;
+            }
+
+            variant_case(IDENTIFIER, identifier_token)  {
+                ++index;
+                std::string& name = identifier_token.raw;
+                return Identifier {
+                    .name = name
+                };
+            }
+
+            error_bail(tokens[index], "Expected identifier");
+        }
+    }
+
+    error_bail(EOF_TOKEN{}, "Expected identifier");
+}
+
 std::variant<Expression, std::true_type> primary(const std::vector<Token>& tokens, size_t& index, size_t& line) {
     if (index >= tokens.size() || std::holds_alternative<EOF_TOKEN>(tokens[index])) {
         error_bail(EOF_TOKEN{}, "Expected primary");
@@ -315,6 +344,14 @@ std::variant<Expression, std::true_type> primary(const std::vector<Token>& token
                 return literals.value();
             }
 
+            variant_case(IDENTIFIER, variable) {
+                ++index;
+                std::string& name = variable.raw;
+                return Identifier {
+                    .name = name
+                };
+            }
+
             variant_case(LEFT_PAREN, __) {
                 ++index;
                 early_bail(expr, expression(tokens, index, line));
@@ -332,6 +369,8 @@ std::variant<Expression, std::true_type> primary(const std::vector<Token>& token
 
 }
 
+
+
 std::variant<Statement, std::true_type> print_statement(const std::vector<Token>& tokens, size_t& index, size_t& line) {
     early_bail(expr, expression(tokens, index, line));
     consume(tokens, index, SEMICOLON, "Expect ';' after expression.");
@@ -343,6 +382,19 @@ std::variant<Statement, std::true_type> expr_statement(const std::vector<Token>&
     early_bail(expr, expression(tokens, index, line));
     consume(tokens, index, SEMICOLON, "Expect ';' after expression.");
     return ExpressionStatement(std::move(expr));
+}
+
+
+
+std::variant<Statement, std::true_type> variable_declare_statement(const std::vector<Token>& tokens, size_t& index, size_t& line) {
+    early_bail(ident, identifier(tokens, index, line));
+    consume(tokens, index, EQUAL, "Expect '=' after identifier.");
+    early_bail(expr, expression(tokens, index, line));
+    consume(tokens, index, SEMICOLON, "Expect ';' after expression.");
+    return VariableDeclarationStatement{
+        .identifier = std::move(std::get<Identifier>(ident.expr)),
+        .value = std::move(expr)
+    };
 }
 
 std::variant<Statement, std::true_type> statement(const std::vector<Token>& tokens, size_t& index, size_t& line) {
@@ -358,6 +410,12 @@ std::variant<Statement, std::true_type> statement(const std::vector<Token>& toke
     if(std::holds_alternative<PRINT>(tokens[index])) {
         ++index;
         return print_statement(tokens, index, line);
+    }
+
+
+    if(std::holds_alternative<VAR>(tokens[index])) {
+        ++index;
+        return variable_declare_statement(tokens, index, line);
     }
 
 
@@ -454,6 +512,11 @@ std::ostream& operator<<(std::ostream& os, const Literal& literal) {
 std::ostream& operator<<(std::ostream& os, const Grouping& g) {
     return os << "(group " << *g.expression << ")";
 }
+
+std::ostream& operator<<(std::ostream& os, const Identifier& g) {
+    return os << g.name;
+}
+
 std::ostream& operator<<(std::ostream& os, const Expression& e) {
     std::visit([&os](const auto& t) {
         os << t;

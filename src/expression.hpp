@@ -23,8 +23,12 @@ enum class UnaryOp {
     BANG
 };
 
+using ValueType = std::variant<std::string, double, bool, std::nullptr_t>;
+
+struct Interpreter;
+
 struct EvaluateResult {
-    std::variant<std::string, double, bool, std::nullptr_t> value;
+    ValueType value;
     bool is_error;
 
     EvaluateResult apply(OpType op, EvaluateResult& right);
@@ -39,29 +43,35 @@ struct BinaryExpression {
     std::unique_ptr<Expression> right;
     OpType op;
 
-    EvaluateResult evaluate() const;
+    EvaluateResult evaluate(Interpreter* interpreter) const;
 };
 
 struct UnaryExpression {
     UnaryOp op;
     std::unique_ptr<Expression> expression;
-    EvaluateResult evaluate() const;
+    EvaluateResult evaluate(Interpreter*) const;
 };
 
 struct Grouping {
     std::unique_ptr<Expression> expression;
-    EvaluateResult evaluate() const;
+    EvaluateResult evaluate(Interpreter*) const;
 };
 
 struct Literal {
-    std::variant<std::string, double, bool, std::nullptr_t> value;
+    ValueType value;
 
-    EvaluateResult evaluate() const;
+    EvaluateResult evaluate(Interpreter*) const;
+};
+
+struct Identifier {
+    std::string name;
+
+    EvaluateResult evaluate(Interpreter*) const;
 };
 
 struct Expression {
 
-    std::variant<BinaryExpression, UnaryExpression, Grouping, Literal> expr;
+    std::variant<BinaryExpression, UnaryExpression, Grouping, Literal, Identifier> expr;
 
     Expression(){}
 
@@ -81,9 +91,13 @@ struct Expression {
         expr = std::move(expression);
     }
 
-    EvaluateResult evaluate() const {
-        return std::visit([](const auto& ev) {
-            return ev.evaluate();
+    Expression(Identifier&& expression) {
+        expr = std::move(expression);
+    }
+
+    EvaluateResult evaluate(Interpreter* i) const {
+        return std::visit([i](const auto& ev) {
+            return ev.evaluate(i);
         }, expr);
     }
 };
@@ -94,4 +108,6 @@ std::ostream& operator<<(std::ostream& os, const OpType&);
 std::ostream& operator<<(std::ostream& os, const UnaryOp&);
 std::ostream& operator<<(std::ostream& os, const Literal&);
 std::ostream& operator<<(std::ostream& os, const Grouping&);
+std::ostream& operator<<(std::ostream& os, const Identifier&);
 std::ostream& operator<<(std::ostream& os, const Expression&);
+
