@@ -1,4 +1,5 @@
 #include "parser.hpp"
+#include "statement.hpp"
 #include "tokens.hpp"
 #include <cstddef>
 #include <iomanip>
@@ -331,19 +332,56 @@ std::variant<Expression, std::true_type> primary(const std::vector<Token>& token
 
 }
 
+std::variant<Statement, std::true_type> print_statement(const std::vector<Token>& tokens, size_t& index, size_t& line) {
+    early_bail(expr, expression(tokens, index, line));
+    consume(tokens, index, SEMICOLON, "Expect ';' after expression.");
+    return PrintStatement(std::move(expr));
+}
+
+
+std::variant<Statement, std::true_type> expr_statement(const std::vector<Token>& tokens, size_t& index, size_t& line) {
+    early_bail(expr, expression(tokens, index, line));
+    consume(tokens, index, SEMICOLON, "Expect ';' after expression.");
+    return ExpressionStatement(std::move(expr));
+}
+
+std::variant<Statement, std::true_type> statement(const std::vector<Token>& tokens, size_t& index, size_t& line) {
+    if(index >= tokens.size() || std::holds_alternative<EOF_TOKEN>(tokens[index])) {
+        error_bail(EOF_TOKEN{}, "Expected statement");
+    }
+
+    while(std::holds_alternative<NEW_LINE>(tokens[index])) {
+        ++index;
+        ++line;
+    }
+
+    if(std::holds_alternative<PRINT>(tokens[index])) {
+        ++index;
+        return print_statement(tokens, index, line);
+    }
+
+
+    return expr_statement(tokens, index, line);
+}
+
 
 bool parse(Parser& parser, const std::vector<Token>& tokens) {
     size_t line_number = 0;
     size_t index = 0;
-    auto expr = expression(tokens, index, line_number);
 
-    if(std::holds_alternative<std::true_type>(expr)) {
-        return true;
-    }
+    while(index < tokens.size() && !std::holds_alternative<EOF_TOKEN>(tokens[index])) {
 
-    else {
-        auto v = std::move(std::get<Expression>(expr));
-        parser.expr.push_back(std::move(v));
+        auto expr = statement(tokens, index, line_number);
+        
+        
+        if(std::holds_alternative<std::true_type>(expr)) {
+            return true;
+        }
+        
+        else {
+            auto v = std::move(std::get<Statement>(expr));
+            parser.expr.push_back(std::move(v));
+        }
     }
     return false;
 }
