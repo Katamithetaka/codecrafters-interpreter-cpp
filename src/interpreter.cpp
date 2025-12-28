@@ -63,11 +63,13 @@ bool run(Interpreter* interpreter, const VariableDeclarationStatement& statement
     return false;
 }
 
+bool run(Interpreter* interpreter, const Statement& statement);
+
 bool run(Interpreter* interpreter, const BlockStatement& statement) {
     interpreter->push_scope();
 
     for(auto& v : statement.statements) {
-        if(run(interpreter, statement)) {
+        if(run(interpreter, v)) {
             return true;
         }
     }

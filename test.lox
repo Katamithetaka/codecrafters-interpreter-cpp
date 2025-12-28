@@ -1,1 +1,8 @@
-var hello = "aaa";
+// bla bla bla
+
+{
+
+  var world = "bar";
+  print world;
+  
+}

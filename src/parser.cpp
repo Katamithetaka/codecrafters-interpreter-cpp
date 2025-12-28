@@ -416,13 +416,15 @@ std::variant<Statement, std::true_type> variable_declare_statement(const std::ve
 }
 
 std::variant<Statement, std::true_type> block(const std::vector<Token>& tokens, size_t& index, size_t& line) {
-    BlockStatement block;
+    BlockStatement block{};
+
+
     while(!std::holds_alternative<RIGHT_BRACE>(peek_next(tokens, index, line))) {
         auto result = statement(tokens, index, line);
         if(std::holds_alternative<std::true_type>(result)) return std::true_type{};
         block.statements.push_back(std::move(std::get<Statement>(result)));
     }
-
+    consume(tokens, index, RIGHT_BRACE, "Unreachable by all logic.");
     return block;
 }
 
