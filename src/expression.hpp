@@ -37,6 +37,13 @@ struct EvaluateResult {
 };
 std::ostream& operator<<(std::ostream& os, const EvaluateResult& ev);
 
+struct AssignmentExpression {
+    std::unique_ptr<Expression> left;
+    std::unique_ptr<Expression> right;
+
+    EvaluateResult evaluate(Interpreter* interpreter) const;
+};
+
 
 struct BinaryExpression {
     std::unique_ptr<Expression> left;
@@ -71,7 +78,7 @@ struct Identifier {
 
 struct Expression {
 
-    std::variant<BinaryExpression, UnaryExpression, Grouping, Literal, Identifier> expr;
+    std::variant<AssignmentExpression, BinaryExpression, UnaryExpression, Grouping, Literal, Identifier> expr;
 
     Expression(){}
 
@@ -88,6 +95,10 @@ struct Expression {
     }
 
     Expression(BinaryExpression&& expression) {
+        expr = std::move(expression);
+    }
+
+    Expression(AssignmentExpression&& expression) {
         expr = std::move(expression);
     }
 
@@ -110,4 +121,5 @@ std::ostream& operator<<(std::ostream& os, const Literal&);
 std::ostream& operator<<(std::ostream& os, const Grouping&);
 std::ostream& operator<<(std::ostream& os, const Identifier&);
 std::ostream& operator<<(std::ostream& os, const Expression&);
+std::ostream& operator<<(std::ostream& os, const AssignmentExpression&);
 

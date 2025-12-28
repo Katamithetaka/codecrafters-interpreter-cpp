@@ -155,10 +155,33 @@ std::variant<Expression, std::true_type> factor(const std::vector<Token>& tokens
 std::variant<Expression, std::true_type> term(const std::vector<Token>& tokens, size_t& index, size_t& line);
 std::variant<Expression, std::true_type> comparison(const std::vector<Token>& tokens, size_t& index, size_t& line);
 std::variant<Expression, std::true_type> equality(const std::vector<Token>& tokens, size_t& index, size_t& line);
+std::variant<Expression, std::true_type> assignment(const std::vector<Token>& tokens, size_t& index, size_t& line);
+std::variant<Statement, std::true_type> statement(const std::vector<Token>& tokens, size_t& index, size_t& line);
+
+
 
 std::variant<Expression, std::true_type> expression(const std::vector<Token>& tokens, size_t& index, size_t& line) {
-    return equality(tokens, index, line);
+    return assignment(tokens, index, line);
 }
+
+std::variant<Expression, std::true_type> assignment(const std::vector<Token>& tokens, size_t& index, size_t& line) {
+    early_bail(expr, equality(tokens, index, line));
+
+    if (std::holds_alternative<EQUAL>(peek_next(tokens, index, line))) {
+        consume(tokens, index, EQUAL, "Unreachable (we literally just found it)");
+        early_bail(value, assignment(tokens, index, line));
+
+        if(std::holds_alternative<Identifier>(expr.expr)) {
+            return AssignmentExpression { .left = std::make_unique<Expression>(std::move(expr)), .right = std::make_unique<Expression>(std::move(value)) };
+        }
+
+        error(EOF_TOKEN{}, "Expected identifier to be an assignment target.", line);
+    }
+
+    return expr;
+
+}
+
 
 std::variant<Expression, std::true_type> equality(const std::vector<Token>& tokens, size_t& index, size_t& line) {
     early_bail(expr, comparison(tokens, index, line));
@@ -392,6 +415,18 @@ std::variant<Statement, std::true_type> variable_declare_statement(const std::ve
 
 }
 
+std::variant<Statement, std::true_type> block(const std::vector<Token>& tokens, size_t& index, size_t& line) {
+    BlockStatement block;
+    while(!std::holds_alternative<RIGHT_BRACE>(peek_next(tokens, index, line))) {
+        auto result = statement(tokens, index, line);
+        if(std::holds_alternative<std::true_type>(result)) return std::true_type{};
+        block.statements.push_back(std::move(std::get<Statement>(result)));
+    }
+
+    return block;
+}
+
+
 std::variant<Statement, std::true_type> statement(const std::vector<Token>& tokens, size_t& index, size_t& line) {
     if(index >= tokens.size() || std::holds_alternative<EOF_TOKEN>(tokens[index])) {
         error_bail(EOF_TOKEN{}, "Expected statement");
@@ -407,6 +442,11 @@ std::variant<Statement, std::true_type> statement(const std::vector<Token>& toke
     if(std::holds_alternative<VAR>(peek_next(tokens, index, line))) {
         ++index;
         return variable_declare_statement(tokens, index, line);
+    }
+
+    if(std::holds_alternative<LEFT_BRACE>(peek_next(tokens, index, line))) {
+        ++index;
+        return block(tokens, index, line);
     }
 
 
@@ -506,6 +546,10 @@ std::ostream& operator<<(std::ostream& os, const Grouping& g) {
 
 std::ostream& operator<<(std::ostream& os, const Identifier& g) {
     return os << g.name;
+}
+
+std::ostream& operator<<(std::ostream& os, const AssignmentExpression& g) {
+    return os << "(= " << g.left << " " << g.right << ")";
 }
 
 std::ostream& operator<<(std::ostream& os, const Expression& e) {

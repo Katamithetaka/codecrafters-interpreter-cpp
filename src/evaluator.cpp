@@ -221,3 +221,16 @@ EvaluateResult Identifier::evaluate(Interpreter* interpreter) const {
     }
 }
 
+EvaluateResult AssignmentExpression::evaluate(Interpreter* interpreter) const {
+    if(interpreter) {
+        auto right = this->right->evaluate(interpreter);
+        if(right.is_error) return right;
+        auto result = interpreter->assign_variable(std::get<Identifier>(this->left->expr).name, right.value);
+        if(result.is_error) return error("Unknown identifier " + std::get<Identifier>(this->left->expr).name);
+        return result;
+    }
+    else {
+        return error("Tried to assign to identifier without a interpreter instance.");
+    }
+}
+

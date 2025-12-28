@@ -4,20 +4,40 @@
 #include <iostream>
 
 void Interpreter::declare_variable(std::string key, ValueType value) {
-    global_variables.insert_or_assign(std::move(key), std::move(value));
+    scopes.back().variables.insert_or_assign(std::move(key), std::move(value));
 }
 
 EvaluateResult Interpreter::get_identifier(std::string key) {
-    if(!global_variables.contains(key)) {
-        return EvaluateResult  {
-            .value = nullptr,
-            .is_error = true,
-        };
+    for(auto scope = scopes.rbegin(); scope != scopes.rend(); ++scope) {
+        if(scope->variables.contains(key)) {
+            return EvaluateResult {
+                .value = scope->variables.at(key),
+                .is_error = false
+            };
+        }
     }
 
     return EvaluateResult {
-        .value = global_variables.at(key),
-        .is_error = false
+        .value = nullptr,
+        .is_error = true
+    };
+}
+
+EvaluateResult Interpreter::assign_variable(std::string key, ValueType value) {
+for(auto scope = scopes.rbegin(); scope != scopes.rend(); ++scope) {
+        if(scope->variables.contains(key)) {
+            scope->variables.insert_or_assign(key, value);
+
+            return EvaluateResult {
+                .value = scope->variables.at(key),
+                .is_error = false
+            };
+        }
+    }
+
+    return EvaluateResult {
+        .value = nullptr,
+        .is_error = true
     };
 }
 
@@ -43,6 +63,20 @@ bool run(Interpreter* interpreter, const VariableDeclarationStatement& statement
     return false;
 }
 
+bool run(Interpreter* interpreter, const BlockStatement& statement) {
+    interpreter->push_scope();
+
+    for(auto& v : statement.statements) {
+        if(run(interpreter, statement)) {
+            return true;
+        }
+    }
+
+    interpreter->pop_scope();
+
+    return false;
+}
+
 bool run(Interpreter* interpreter, const Statement& statement) {
     return std::visit([&](auto& v) {
         return run(interpreter, v);
@@ -59,4 +93,18 @@ bool run(Interpreter& interpreter, const std::vector<Statement>& statements) {
     }
 
     return false;
+}
+
+
+bool Interpreter::pop_scope() {
+    if(scopes.size() <= 1) {
+        std::cerr << "Tried to remove a scope when there was only the global scope (logic error somewhere)" << std::endl;
+        return false;
+    }
+
+    scopes.pop_back();
+    return true;
+}
+void Interpreter::push_scope() {
+    this->scopes.push_back({});
 }

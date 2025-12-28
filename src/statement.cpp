@@ -14,6 +14,15 @@ std::ostream& operator<<(std::ostream& os, const VariableDeclarationStatement& s
     return os << "var " << statement.identifier.name << " = " << statement.value;
 }
 
+
+std::ostream& operator<<(std::ostream& os, const BlockStatement& block) {
+    os << "{\n";
+    for(auto& statement: block.statements) {
+        os << statement << "\n";
+    }
+    return os << "\n}";
+}
+
 std::ostream& operator<<(std::ostream& os, const Statement& statement) {
     std::visit([&os](const auto& v) {
         os << v;
