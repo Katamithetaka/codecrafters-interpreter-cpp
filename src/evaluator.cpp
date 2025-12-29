@@ -234,3 +234,23 @@ EvaluateResult AssignmentExpression::evaluate(Interpreter* interpreter) const {
     }
 }
 
+EvaluateResult OrExpression::evaluate(Interpreter* interpreter) const {
+    auto left = this->left->evaluate(interpreter);
+    if(left.is_error) return left;
+    auto left_truthy = left.apply(UnaryOp::BANG);
+    if(left_truthy.is_error || !std::holds_alternative<bool>(left_truthy.value)) return left_truthy;
+    if(!std::get<bool>(left_truthy.value)) { return left; }
+    else { return right->evaluate(interpreter); }
+}
+
+EvaluateResult AndExpression::evaluate(Interpreter* interpreter) const {
+    auto left = this->left->evaluate(interpreter);
+    if(left.is_error) return left;
+    auto left_truthy = left.apply(UnaryOp::BANG);
+    if(left_truthy.is_error || !std::holds_alternative<bool>(left_truthy.value)) return left_truthy;
+    if(std::get<bool>(left_truthy.value)) { return left; }
+    else { return right->evaluate(interpreter); }
+}
+
+
+

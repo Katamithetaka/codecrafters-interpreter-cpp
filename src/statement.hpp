@@ -49,6 +49,8 @@ struct ConditionalChainStatement {
 struct Statement {
     std::variant<PrintStatement, ExpressionStatement, VariableDeclarationStatement, BlockStatement, ConditionalChainStatement> statement;
 
+    Statement(){}
+
     Statement(PrintStatement p) {
         statement = std::move(p);
     }

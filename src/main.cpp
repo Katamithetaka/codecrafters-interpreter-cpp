@@ -61,6 +61,7 @@ int main(int argc, char *argv[]) {
         Parser parser;
         size_t index = 0, line = 0;
         auto parse_error = expression(scanner.tokens, index, line);
+
         if(std::holds_alternative<std::true_type>(parse_error)) {
             for(auto& token: scanner.tokens) {
                 std::cerr << token << std::endl;

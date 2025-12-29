@@ -10,118 +10,66 @@
 #include <iostream>
 #include <optional>
 
-#define __X_CONCAT_1(x,y) x ## y
-#define __X_CONCAT(x,y) __X_CONCAT_1(x,y)
 
-template <typename T>
-struct __helper {  };
-
-// extract the type from a declaration
-// we use function-type magic to get that: typename __helper<void ( (declaration) )>::type
-// declaration is "int &x" for example, this class template extracts "int"
-template <typename T>
-struct __helper<void (T)> {
-    using type = std::remove_const_t<std::remove_reference_t<T>>;
-};
-
-#define variant_if(variant, t, v) \
-    t v; \
-    if (std::holds_alternative<t>(variant)) { \
-        v = std::get<t>(variant); \
-    } \
-    if(std::holds_alternative<t>(variant))
-    
-
-    
+template<class... Ts>
+struct overloads : Ts... { using Ts::operator()...; };
 
 
-
-#define variant_switch(variant) if (auto &__variant_switch_v = (variant); true)
-#define variant_case(t, v) variant_if(__variant_switch_v, t, v)
-
-#define literal_cases(x) std::optional<Literal> x = {}; \
-{ variant_case(NUMBER, _) x = Literal { .value = _.value }; } \
-{ variant_case(STRING, _) x = Literal { .value = _.value }; } \
-{ variant_case(NIL, _) x = Literal { .value = nullptr }; } \
-{ variant_case(TRUE, _) x = Literal { .value = true }; } \
-{ variant_case(FALSE, _) x = Literal { .value = false }; } \
+#define literal_cases(x) std::optional<Literal> x; \
+match_assign(NUMBER, number) x = Literal { .value= number.value }; \
+match_assign(STRING, string) x = Literal { .value= string.value }; \
+if(match(NIL)) x = Literal { .value= nullptr }; \
+if(match(TRUE)) x = Literal { .value= true }; \
+if(match(FALSE)) x = Literal { .value= false }; \
 
 #define unary_operator_cases(x) std::optional<UnaryOp> x = {};\
-{variant_case(MINUS, _) x = UnaryOp::MINUS;}\
-{variant_case(BANG, _) x = UnaryOp::BANG;}
+if(match(MINUS)) x = UnaryOp::MINUS;\
+if(match(BANG)) x = UnaryOp::BANG;
 
 #define term_operator_cases(x) std::optional<OpType> x;\
-{variant_case(PLUS, _) x = OpType::PLUS;}\
-{variant_case(MINUS, _) x = OpType::MINUS;}\
+if(match(PLUS)) x = OpType::PLUS;\
+if(match(MINUS)) x = OpType::MINUS;\
 
 #define factor_operator_cases(x) std::optional<OpType> x;\
-{variant_case(STAR, _) x = OpType::STAR;}\
-{variant_case(SLASH, _) x = OpType::SLASH;}\
+if(match(STAR)) x = OpType::STAR;\
+if(match(SLASH)) x = OpType::SLASH;\
 
 #define comp_operator_cases(x) std::optional<OpType> x;\
-{variant_case(LESS, _) x = OpType::LESS;}\
-{variant_case(GREATER, _) x = OpType::GREATER;}\
-{variant_case(GREATER_EQUAL, _) x = OpType::GREATER_EQUAL;}\
-{variant_case(LESS_EQUAL, _) x = OpType::LESS_EQUAL;}
+if(match(LESS)) x = OpType::LESS;\
+if(match(GREATER)) x = OpType::GREATER;\
+if(match(GREATER_EQUAL)) x = OpType::GREATER_EQUAL;\
+if(match(LESS_EQUAL)) x = OpType::LESS_EQUAL;
 
 #define equality_operator_cases(x) std::optional<OpType> x;\
-{variant_case(EQUAL_EQUAL, _) x = OpType::EQUAL_EQUAL;}\
-{variant_case(BANG_EQUAL, _) x = OpType::BANG_EQUAL;}
+if(match(EQUAL_EQUAL)) x = OpType::EQUAL_EQUAL;\
+if(match(BANG_EQUAL)) x = OpType::BANG_EQUAL;
 
 
 #define binary_operator_cases(x) std::optional<OpType> x; \
-{variant_case(PLUS, _) x = OpType::PLUS;} \
-{variant_case(STAR, _) x = OpType::STAR;}\
-{variant_case(SLASH, _) x = OpType::SLASH;}\
-{variant_case(EQUAL_EQUAL, _) x = OpType::EQUAL_EQUAL;}\
-{variant_case(BANG_EQUAL, _) x = OpType::BANG_EQUAL;}\
-{variant_case(LESS, _) x = OpType::LESS;}\
-{variant_case(GREATER, _) x = OpType::GREATER;}\
-{variant_case(GREATER_EQUAL, _) x = OpType::GREATER_EQUAL;}\
-{variant_case(LESS_EQUAL, _) x = OpType::LESS_EQUAL;}\
-
-#define is_newline(token, x) bool x = false; {variant_switch(token) { variant_case(NEW_LINE, _) { x = true; } } }
-
-template<typename T, typename... Args>
-bool check(const std::vector<Token>& tokens, size_t index) {
-    if (index + 1 >= tokens.size())
-        return false;
-
-    if (std::holds_alternative<T>(tokens[index + 1]))
-        return true;
-
-    if constexpr (sizeof...(Args) > 0) {
-        return check<Args...>(tokens, index);
-    } else {
-        return false;
-    }
-}
-
-template<typename T, typename... Args>
-bool match(const std::vector<Token>& tokens, size_t& index, size_t& line) {
-    if(check<NEW_LINE>(tokens, index)) {
-        ++index;
-        ++line;
-        return match<T, Args...>(tokens, index);
-    }
-
-    if(check<T, Args...>(tokens, index)) {
-        ++index;
-        return true;
-    }
-    else {
-        return false;
-    }
-}
+if(match(PLUS)) x = OpType::PLUS; \
+if(match(STAR)) x = OpType::STAR;\
+if(match(SLASH)) x = OpType::SLASH;\
+if(match(EQUAL_EQUAL)) x = OpType::EQUAL_EQUAL;\
+if(match(BANG_EQUAL)) x = OpType::BANG_EQUAL;\
+if(match(LESS)) x = OpType::LESS;\
+if(match(GREATER)) x = OpType::GREATER;\
+if(match(GREATER_EQUAL)) x = OpType::GREATER_EQUAL;\
+if(match(LESS_EQUAL)) x = OpType::LESS_EQUAL;\
 
 
-
-
-
+#if 0
+#define debug_log std::cerr
+#else 
+#define debug_log std::stringstream ss ## __LINE__; ss ## __LINE__
+#endif
 #define error_bail(token, message) error(token, message, line); return std::true_type{};
 
-#define consume(tokens, index, token_type, message) \
-            if(!std::holds_alternative<token_type>(peek_next(tokens, index, line))) {\
+#define peek() peek_next(tokens, index, line)
+
+#define advance() (++index || true)
+
+#define consume(token_type, message) \
+            if(!std::holds_alternative<token_type>(peek())) {\
                 if(index >= tokens.size()) {\
                     error_bail(EOF_TOKEN{}, message);\
                 }\
@@ -129,19 +77,29 @@ bool match(const std::vector<Token>& tokens, size_t& index, size_t& line) {
                     error_bail(tokens[index], message);\
                 }\
             }\
-            ++index;
+            advance();
+
+    
+template<typename... Ts>
+constexpr bool holds_any(const Token& v) {
+    return (std::holds_alternative<Ts>(v) || ...);
+}
+
+#define peek_matches(...) (holds_any<__VA_ARGS__>(peek()))
+#define match(...) ((holds_any<__VA_ARGS__>(peek())) && advance())
+#define match_assign(token_type, identifier) token_type identifier; if(std::holds_alternative<token_type>(peek())) { identifier = std::get<token_type>(peek()); } if(match(token_type))
 
 
 const Token& peek_next(const std::vector<Token>& tokens, size_t& index, size_t& line) {
-    while(std::holds_alternative<NEW_LINE>(tokens[index])) { ++index; ++line; }\
+    while(std::holds_alternative<NEW_LINE>(tokens[index])) { advance(); ++line; }
     return index < tokens.size() ? tokens[index] : tokens[tokens.size() - 1];
 } 
 
 
-#define early_bail(x, value) Expression x;\
+#define early_bail(x, value, type) type x;\
     auto name_ ## x = value;\
     if(std::holds_alternative<std::true_type>(name_ ## x)) { return std::true_type(); } \
-    else { x = std::move(std::get<Expression>(name_ ## x)); }
+    else { x = std::move(std::get<type>(name_ ## x)); }
 
 
 void error(Token token, std::string message, size_t& line) {
@@ -158,18 +116,47 @@ std::variant<Expression, std::true_type> equality(const std::vector<Token>& toke
 std::variant<Expression, std::true_type> assignment(const std::vector<Token>& tokens, size_t& index, size_t& line);
 std::variant<Statement, std::true_type> statement(const std::vector<Token>& tokens, size_t& index, size_t& line);
 
+std::variant<Expression, std::true_type> and_expr(const std::vector<Token>& tokens, size_t& index, size_t& line);
+std::variant<Expression, std::true_type> or_expr(const std::vector<Token>& tokens, size_t& index, size_t& line);
 
 
 std::variant<Expression, std::true_type> expression(const std::vector<Token>& tokens, size_t& index, size_t& line) {
     return assignment(tokens, index, line);
 }
 
-std::variant<Expression, std::true_type> assignment(const std::vector<Token>& tokens, size_t& index, size_t& line) {
-    early_bail(expr, equality(tokens, index, line));
+std::variant<Expression, std::true_type> or_expr(const std::vector<Token>& tokens, size_t& index, size_t& line) {
+    debug_log << "parsing or" << std::endl;
+    early_bail(expr, and_expr(tokens, index, line), Expression);
 
-    if (std::holds_alternative<EQUAL>(peek_next(tokens, index, line))) {
-        consume(tokens, index, EQUAL, "Unreachable (we literally just found it)");
-        early_bail(value, assignment(tokens, index, line));
+    while(match(OR)) {
+        early_bail(right, and_expr(tokens, index, line), Expression);
+        
+        expr = OrExpression { .left = std::make_unique<Expression>(std::move(expr)), .right =  std::make_unique<Expression>(std::move(right)) };
+    }
+
+    return expr;
+}
+
+std::variant<Expression, std::true_type> and_expr(const std::vector<Token>& tokens, size_t& index, size_t& line) {
+    debug_log << "parsing and" << std::endl;
+    early_bail(expr, equality(tokens, index, line), Expression);
+
+    while(match(AND)) {
+        early_bail(right, equality(tokens, index, line), Expression);
+        
+        expr = AndExpression { .left = std::make_unique<Expression>(std::move(expr)), .right =  std::make_unique<Expression>(std::move(right)) };
+    }
+
+    return expr;
+}
+
+
+std::variant<Expression, std::true_type> assignment(const std::vector<Token>& tokens, size_t& index, size_t& line) {
+    debug_log << "parsing assignment" << std::endl;
+    early_bail(expr, or_expr(tokens, index, line), Expression);
+
+    if (match(EQUAL)) {
+        early_bail(value, assignment(tokens, index, line), Expression);
 
         if(std::holds_alternative<Identifier>(expr.expr)) {
             return AssignmentExpression { .left = std::make_unique<Expression>(std::move(expr)), .right = std::make_unique<Expression>(std::move(value)) };
@@ -184,22 +171,17 @@ std::variant<Expression, std::true_type> assignment(const std::vector<Token>& to
 
 
 std::variant<Expression, std::true_type> equality(const std::vector<Token>& tokens, size_t& index, size_t& line) {
-    early_bail(expr, comparison(tokens, index, line));
+    debug_log << "parsing equality" << std::endl;
+    early_bail(expr, comparison(tokens, index, line), Expression);
 
-    while(!std::holds_alternative<EOF_TOKEN>(peek_next(tokens, index, line))) {
-        variant_switch(peek_next(tokens, index, line)) {
-
-
-            equality_operator_cases(equality_v);
-            if(!equality_v) { break; }
-            ++index;
-            early_bail(right, comparison(tokens, index, line));
-            expr = BinaryExpression {
-                .left = std::make_unique<Expression>(std::move(expr)),
-                .right = std::make_unique<Expression>(std::move(right)),
-                .op = equality_v.value()
-            };
-        }
+    while (peek_matches(EQUAL_EQUAL, BANG_EQUAL)) {
+        equality_operator_cases(equality_v);
+        early_bail(right, comparison(tokens, index, line), Expression);
+        expr = BinaryExpression {
+            .left = std::make_unique<Expression>(std::move(expr)),
+            .right = std::make_unique<Expression>(std::move(right)),
+            .op = equality_v.value()
+        };
     }
 
     
@@ -208,22 +190,18 @@ std::variant<Expression, std::true_type> equality(const std::vector<Token>& toke
 }
 
 std::variant<Expression, std::true_type> comparison(const std::vector<Token>& tokens, size_t& index, size_t& line) {
+    debug_log << "parsing comparison" << std::endl;
 
-    early_bail(expr, term(tokens, index, line));
+    early_bail(expr, term(tokens, index, line), Expression);
 
-    while(!std::holds_alternative<EOF_TOKEN>(peek_next(tokens, index, line))) {
-        variant_switch(peek_next(tokens, index, line)) {
-
-            comp_operator_cases(comparison_v);
-            if(!comparison_v) { break; }
-            ++index;
-            early_bail(right, term(tokens, index, line));
-            expr = BinaryExpression {
-                .left = std::make_unique<Expression>(std::move(expr)),
-                .right = std::make_unique<Expression>(std::move(right)),
-                .op = comparison_v.value()
-            };
-        }
+    while (peek_matches(GREATER, GREATER_EQUAL, LESS, LESS_EQUAL)) {
+        comp_operator_cases(comparison_v);
+        early_bail(right, term(tokens, index, line), Expression);
+        expr = BinaryExpression {
+            .left = std::make_unique<Expression>(std::move(expr)),
+            .right = std::make_unique<Expression>(std::move(right)),
+            .op = comparison_v.value()
+        };
     }
 
     
@@ -232,22 +210,18 @@ std::variant<Expression, std::true_type> comparison(const std::vector<Token>& to
 }
 
 std::variant<Expression, std::true_type> term(const std::vector<Token>& tokens, size_t& index, size_t& line) {
+    debug_log << "parsing term" << std::endl;
 
-    early_bail(expr, factor(tokens, index, line));
+    early_bail(expr, factor(tokens, index, line), Expression);
 
-    while(!std::holds_alternative<EOF_TOKEN>(peek_next(tokens, index, line))) {
-        variant_switch(peek_next(tokens, index, line)) {
-
-            term_operator_cases(term_v);
-            if(!term_v) { break; }
-            ++index;
-            early_bail(right, factor(tokens, index, line));
-            expr = BinaryExpression {
-                .left = std::make_unique<Expression>(std::move(expr)),
-                .right = std::make_unique<Expression>(std::move(right)),
-                .op = term_v.value()
-            };
-        }
+    while(peek_matches(PLUS, MINUS)) {
+        term_operator_cases(term_v);
+        early_bail(right, factor(tokens, index, line), Expression);
+        expr = BinaryExpression {
+            .left = std::make_unique<Expression>(std::move(expr)),
+            .right = std::make_unique<Expression>(std::move(right)),
+            .op = term_v.value()
+        };
     }
 
     
@@ -257,23 +231,18 @@ std::variant<Expression, std::true_type> term(const std::vector<Token>& tokens, 
 
 
 std::variant<Expression, std::true_type> factor(const std::vector<Token>& tokens, size_t& index, size_t& line) {
+    debug_log << "parsing factor" << std::endl;
 
-    early_bail(expr, unary(tokens, index, line));
+    early_bail(expr, unary(tokens, index, line), Expression);
 
-    while(!std::holds_alternative<EOF_TOKEN>(peek_next(tokens, index, line))) {
-        variant_switch(peek_next(tokens, index, line)) {
-
-
-            factor_operator_cases(factor_v);
-            if(!factor_v) { break; }
-            ++index;
-            early_bail(right, unary(tokens, index, line));
-            expr = BinaryExpression {
-                .left = std::make_unique<Expression>(std::move(expr)),
-                .right = std::make_unique<Expression>(std::move(right)),
-                .op = factor_v.value()
-            };
-        }
+    while(peek_matches(STAR, SLASH)) {
+        factor_operator_cases(factor_v);
+        early_bail(right, unary(tokens, index, line), Expression);
+        expr = BinaryExpression {
+            .left = std::make_unique<Expression>(std::move(expr)),
+            .right = std::make_unique<Expression>(std::move(right)),
+            .op = factor_v.value()
+        };
     }
 
     
@@ -283,130 +252,94 @@ std::variant<Expression, std::true_type> factor(const std::vector<Token>& tokens
 
 
 std::variant<Expression, std::true_type> unary(const std::vector<Token>& tokens, size_t& index, size_t& line) {
-    if (index >= tokens.size() || std::holds_alternative<EOF_TOKEN>(tokens[index])) {
-        error_bail(EOF_TOKEN{}, "Expected unary");
-    }
+    debug_log << "parsing unary" << std::endl;
 
-    while(!std::holds_alternative<EOF_TOKEN>(peek_next(tokens, index, line))) {
-        variant_switch(peek_next(tokens, index, line)) {
-            unary_operator_cases(unary_v);
-            if(unary_v) {
-                ++index;
-                early_bail(right, unary(tokens, index, line));
-
-                return UnaryExpression {
-                    .op = unary_v.value(),
-                    .expression = std::make_unique<Expression>(std::move(right))
-                };
-            }
-
-            break;
-        }
+    if(peek_matches(BANG, MINUS)) {
+        unary_operator_cases(unary_v);
+        early_bail(right, unary(tokens, index, line), Expression);
+        return UnaryExpression {
+            .op = unary_v.value(),
+            .expression = std::make_unique<Expression>(std::move(right))
+        };
     }
 
     return primary(tokens, index, line);
 }
 
-std::variant<Expression, std::true_type> identifier(const std::vector<Token>& tokens, size_t& index, size_t& line) {
-    if (index >= tokens.size() || std::holds_alternative<EOF_TOKEN>(tokens[index])) {
-        error_bail(EOF_TOKEN{}, "Expected identifier");
+std::variant<Identifier, std::true_type> identifier(const std::vector<Token>& tokens, size_t& index, size_t& line) {
+    debug_log << "parsing identifier" << std::endl;
+
+    match_assign(IDENTIFIER, identifier_token) {
+        std::string& name = identifier_token.raw;
+        return Identifier {
+            .name = name
+        };
+    } else {
+        error_bail(tokens[index], "Expected identifier");
     }
 
-    while(!std::holds_alternative<EOF_TOKEN>(peek_next(tokens, index, line))) {
-        variant_switch(peek_next(tokens, index, line)) {
-
-
-            variant_case(IDENTIFIER, identifier_token)  {
-                ++index;
-                std::string& name = identifier_token.raw;
-                return Identifier {
-                    .name = name
-                };
-            }
-
-            error_bail(tokens[index], "Expected identifier");
-        }
-    }
-
-    error_bail(EOF_TOKEN{}, "Expected identifier");
 }
 
 std::variant<Expression, std::true_type> primary(const std::vector<Token>& tokens, size_t& index, size_t& line) {
-    if (index >= tokens.size() || std::holds_alternative<EOF_TOKEN>(tokens[index])) {
-        error_bail(EOF_TOKEN{}, "Expected primary");
+    debug_log << "parsing primary" << std::endl;
+
+    literal_cases(literals);
+    if(literals.has_value()) {
+        return literals.value();
+    }
+    match_assign(IDENTIFIER, variable) {
+        std::string& name = variable.raw;
+        return Identifier {
+            .name = name
+        };
+    }
+    if(match(LEFT_PAREN)) {
+        debug_log << "parsing group" << std::endl;
+        early_bail(expr, expression(tokens, index, line), Expression);
+        consume(RIGHT_PAREN, "Expected ')' after expression");
+        return Grouping { 
+            .expression = std::make_unique<Expression>(std::move(expr))
+        };
     }
 
-    while(!std::holds_alternative<EOF_TOKEN>(peek_next(tokens, index, line))) {
-        variant_switch(peek_next(tokens, index, line)) {
-
-
-            literal_cases(literals);
-            if(literals.has_value()) {
-                ++index;
-                return literals.value();
-            }
-
-            variant_case(IDENTIFIER, variable) {
-                ++index;
-                std::string& name = variable.raw;
-                return Identifier {
-                    .name = name
-                };
-            }
-
-            variant_case(LEFT_PAREN, __) {
-                ++index;
-                early_bail(expr, expression(tokens, index, line));
-                consume(tokens, index, RIGHT_PAREN, "Expected ')' after expression");
-                return Grouping { 
-                    .expression = std::make_unique<Expression>(std::move(expr))
-                };
-            }
-
-            error_bail(tokens[index], "Expected primary");
-        }
-    }
-
-    return std::true_type{};
-
+    error_bail(tokens[index], "Expected primary");
 }
 
 
 
 std::variant<Statement, std::true_type> print_statement(const std::vector<Token>& tokens, size_t& index, size_t& line) {
-    early_bail(expr, expression(tokens, index, line));
-    consume(tokens, index, SEMICOLON, "Expect ';' after expression.");
+    early_bail(expr, expression(tokens, index, line), Expression);
+    consume(SEMICOLON, "Expect ';' after expression.");
     return PrintStatement(std::move(expr));
 }
 
 
 std::variant<Statement, std::true_type> expr_statement(const std::vector<Token>& tokens, size_t& index, size_t& line) {
-    early_bail(expr, expression(tokens, index, line));
-    consume(tokens, index, SEMICOLON, "Expect ';' after expression.");
+    early_bail(expr, expression(tokens, index, line), Expression);
+    consume(SEMICOLON, "Expect ';' after expression.");
     return ExpressionStatement(std::move(expr));
 }
 
 
 
 std::variant<Statement, std::true_type> variable_declare_statement(const std::vector<Token>& tokens, size_t& index, size_t& line) {
-    early_bail(ident, identifier(tokens, index, line));
+    early_bail(ident, identifier(tokens, index, line), Identifier);
 
-    if(index < tokens.size() && std::holds_alternative<EQUAL>(peek_next(tokens, index, line))) {
-        consume(tokens, index, EQUAL, "Expect '=' after identifier.");
-        early_bail(expr, expression(tokens, index, line));
-        consume(tokens, index, SEMICOLON, "Expect ';' after expression.");
+    if(match(EQUAL)) {
+        early_bail(expr, expression(tokens, index, line), Expression);
+        consume(SEMICOLON, "Expect ';' after expression.");
 
         return VariableDeclarationStatement{
-            .identifier = std::move(std::get<Identifier>(ident.expr)),
+            .identifier = std::move(ident),
             .value = std::move(expr)
         };
     }
 
     else {
-        consume(tokens, index, SEMICOLON, "Expect ';' after expression.");
+        consume(SEMICOLON, "Expect ';' after expression.");
 
         return VariableDeclarationStatement{
-            .identifier = std::move(std::get<Identifier>(ident.expr)),
+            .identifier = std::move(ident),
             .value = std::move(Literal {
                 .value = nullptr
             })
@@ -418,57 +351,51 @@ std::variant<Statement, std::true_type> variable_declare_statement(const std::ve
 std::variant<Statement, std::true_type> block(const std::vector<Token>& tokens, size_t& index, size_t& line) {
     BlockStatement block{};
 
-
-    while(!std::holds_alternative<RIGHT_BRACE>(peek_next(tokens, index, line))) {
+    while(!match(RIGHT_BRACE)) {
         auto result = statement(tokens, index, line);
         if(std::holds_alternative<std::true_type>(result)) return std::true_type{};
         block.statements.push_back(std::move(std::get<Statement>(result)));
     }
-    consume(tokens, index, RIGHT_BRACE, "Unreachable by all logic.");
+
     return block;
 }
 
 std::variant<Statement, std::true_type> if_statement(const std::vector<Token>& tokens, size_t& index, size_t& line) {
     ConditionalChainStatement block{};
 
-    consume(tokens, index, LEFT_PAREN, "Couldn't find condition '(' for if statement");
-    early_bail(expression_v, expression(tokens, index, line));
-    consume(tokens, index, RIGHT_PAREN, "Couldn't find end condition ')' for if statement");
+    consume(LEFT_PAREN, "Couldn't find condition '(' for if statement");
+    early_bail(expression_v, expression(tokens, index, line), Expression);
+    consume(RIGHT_PAREN, "Couldn't find end condition ')' for if statement");
     
-    auto result = statement(tokens, index, line);
-   
-    if(std::holds_alternative<std::true_type>(result)) return std::true_type{};
+    early_bail(result, statement(tokens, index, line), Statement);
 
     block.statements.push_back(std::move(ConditionalStatement {
-        .statement = std::make_unique<Statement>(std::move(std::get<Statement>(result))),
+        .statement = std::make_unique<Statement>(std::move(result)),
         .expression = std::move(expression_v),
     }));
     
     bool found_single_else_already = false;
-    while(std::holds_alternative<ELSE>(peek_next(tokens, index, line))) {
-        ++index;
-        if(!found_single_else_already && std::holds_alternative<IF>(peek_next(tokens, index, line)))  {
-            ++index; 
-            consume(tokens, index, LEFT_PAREN, "Couldn't find condition '(' for if statement");
-            early_bail(expression_v, expression(tokens, index, line));
-            consume(tokens, index, RIGHT_PAREN, "Couldn't find end condition ')' for if statement");
+    while(match(ELSE)) {
+        if(!found_single_else_already && match(IF))  {
+            consume(LEFT_PAREN, "Couldn't find condition '(' for if statement");
+            early_bail(expression_v, expression(tokens, index, line), Expression);
+            consume(RIGHT_PAREN, "Couldn't find end condition ')' for if statement");
             
-            auto result = statement(tokens, index, line);
-        
-            if(std::holds_alternative<std::true_type>(result)) return std::true_type{};
+            early_bail(result, statement(tokens, index, line), Statement);
+
 
             block.statements.push_back(std::move(ConditionalStatement {
-                .statement = std::make_unique<Statement>(std::move(std::get<Statement>(result))),
+                .statement = std::make_unique<Statement>(std::move(result)),
                 .expression = std::move(expression_v),
             }));    
         }
         else if(!found_single_else_already) {
             found_single_else_already = true;
 
-            auto result = statement(tokens, index, line);
-            if(std::holds_alternative<std::true_type>(result)) return std::true_type{};
+            early_bail(result, statement(tokens, index, line), Statement);
+
             block.statements.push_back({
-                .statement = std::make_unique<Statement>(std::move(std::get<Statement>(result))),
+                .statement = std::make_unique<Statement>(std::move(result)),
                 .expression = Literal {
                     .value = true
                 },
@@ -488,23 +415,16 @@ std::variant<Statement, std::true_type> statement(const std::vector<Token>& toke
     }
 
 
-    if(std::holds_alternative<PRINT>(peek_next(tokens, index, line))) {
-        ++index;
+    if(match(PRINT)) {
         return print_statement(tokens, index, line);
     }
-
-
-    if(std::holds_alternative<VAR>(peek_next(tokens, index, line))) {
-        ++index;
+    if(match(VAR)) {
         return variable_declare_statement(tokens, index, line);
     }
-
-    if(std::holds_alternative<LEFT_BRACE>(peek_next(tokens, index, line))) {
-        ++index;
+    if(match(LEFT_BRACE)) {
         return block(tokens, index, line);
     }
-    if(std::holds_alternative<IF>(peek_next(tokens, index, line))) {
-        ++index;
+    if(match(IF)) {
         return if_statement(tokens, index, line);
     }
 
@@ -514,23 +434,14 @@ std::variant<Statement, std::true_type> statement(const std::vector<Token>& toke
 
 
 bool parse(Parser& parser, const std::vector<Token>& tokens) {
-    size_t line_number = 0;
+    size_t line = 0;
     size_t index = 0;
 
-    while(!std::holds_alternative<EOF_TOKEN>(peek_next(tokens, index, line_number))) {
-
-        auto expr = statement(tokens, index, line_number);
-        
-        
-        if(std::holds_alternative<std::true_type>(expr)) {
-            return true;
-        }
-        
-        else {
-            auto v = std::move(std::get<Statement>(expr));
-            parser.expr.push_back(std::move(v));
-        }
+    while(!match(EOF_TOKEN)) {
+        early_bail(result, statement(tokens, index, line), Statement);
+        parser.expr.push_back(std::move(result));
     }
+
     return false;
 }
 
@@ -570,34 +481,29 @@ std::ostream& operator<<(std::ostream& os, const UnaryOp& op) {
 }
 
 std::ostream& operator<<(std::ostream& os, const Literal& literal) {
-    variant_switch(literal.value) {
-        {
-            variant_case(double, v) {
-                std::ostringstream tmp;
-                tmp << std::setprecision(15) << std::defaultfloat << v;
-
-                std::string s = tmp.str();
-                if (s.find('.') == std::string::npos) {
-                    s += ".0";
-                }
-                return os << s;
+    std::visit(overloads{
+        [&](double v) {
+            std::ostringstream tmp;
+            tmp << std::setprecision(15) << std::defaultfloat << v;
+            std::string s = tmp.str();
+            if (s.find('.') == std::string::npos) {
+                s += ".0";
             }
-        }
-        variant_case(std::nullptr_t, _) {
-            return os << "nil";
-        }
-        if(std::holds_alternative<std::string>(__variant_switch_v)) {
-            os << std::get<std::string>(__variant_switch_v);
-        }
-
-        {
-            variant_case(bool, v)  {
-                return os << std::boolalpha << v;
-            }
-        }
-    }
-
+            os << s;
+        },
+        [&](std::nullptr_t) {
+            os << "nil";
+        },
+        [&](const std::string& v) {
+            os << v;
+        },
+        [&](bool v) {
+            os << std::boolalpha << v;
+        },
+    }, literal.value);
     return os;
+
+
 }
 std::ostream& operator<<(std::ostream& os, const Grouping& g) {
     return os << "(group " << *g.expression << ")";
@@ -610,6 +516,16 @@ std::ostream& operator<<(std::ostream& os, const Identifier& g) {
 std::ostream& operator<<(std::ostream& os, const AssignmentExpression& g) {
     return os << "(= " << g.left << " " << g.right << ")";
 }
+
+std::ostream& operator<<(std::ostream& os, const LogicalExpression& g) {
+    std::visit(overloads{
+         [&](const AndExpression& e) { os << "(and " << e.left << " " << e.right << ")"; }, 
+         [&](const OrExpression& e) { os << "(or " << e.left << " " << e.right << ")"; } 
+    }, g.expr);
+
+    return os;
+}
+
 
 std::ostream& operator<<(std::ostream& os, const Expression& e) {
     std::visit([&os](const auto& t) {

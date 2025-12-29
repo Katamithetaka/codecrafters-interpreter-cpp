@@ -44,6 +44,28 @@ struct AssignmentExpression {
     EvaluateResult evaluate(Interpreter* interpreter) const;
 };
 
+struct OrExpression {
+    std::unique_ptr<Expression> left;
+    std::unique_ptr<Expression> right;
+
+    EvaluateResult evaluate(Interpreter* interpreter) const;
+};
+
+struct AndExpression {
+    std::unique_ptr<Expression> left;
+    std::unique_ptr<Expression> right;
+
+    EvaluateResult evaluate(Interpreter* interpreter) const;
+};
+
+struct LogicalExpression {
+    std::variant<OrExpression, AndExpression> expr;
+
+    EvaluateResult evaluate(Interpreter* interpreter) const {
+        return std::visit([=](const auto& exp ) { return exp.evaluate(interpreter); }, expr);
+    }
+};
+
 
 struct BinaryExpression {
     std::unique_ptr<Expression> left;
@@ -78,7 +100,7 @@ struct Identifier {
 
 struct Expression {
 
-    std::variant<AssignmentExpression, BinaryExpression, UnaryExpression, Grouping, Literal, Identifier> expr;
+    std::variant<AssignmentExpression, BinaryExpression, UnaryExpression, LogicalExpression, Grouping, Literal, Identifier> expr;
 
     Expression(){}
 
@@ -104,6 +126,14 @@ struct Expression {
 
     Expression(Identifier&& expression) {
         expr = std::move(expression);
+    }
+
+    Expression(OrExpression&& expression) {
+        expr = LogicalExpression {.expr = std::move(expression)};
+    }
+
+    Expression(AndExpression&& expression) {
+        expr = LogicalExpression {.expr = std::move(expression)};
     }
 
     EvaluateResult evaluate(Interpreter* i) const {
