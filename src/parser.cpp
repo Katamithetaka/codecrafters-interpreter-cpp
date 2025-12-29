@@ -386,6 +386,76 @@ std::variant<Statement, std::true_type> while_statement(const std::vector<Token>
     };
 }
 
+
+std::variant<Statement, std::true_type> for_statement(const std::vector<Token>& tokens, size_t& index, size_t& line) {
+    
+    std::optional<Statement> initializer;
+    std::optional<Expression> condition;
+    std::optional<Expression> increment;
+
+    consume(LEFT_PAREN, "Expected left parentheses");
+    if(match(SEMICOLON)) {
+        initializer = std::nullopt;         
+    }
+    else if(match(VAR)) {
+        early_bail(var, variable_declare_statement(tokens, index, line), Statement);
+        initializer = std::move(var);
+    }
+    else {
+        early_bail(var, expr_statement(tokens, index, line), Statement);
+        initializer = std::move(var);
+    }
+
+    if(match(SEMICOLON)) {
+        condition = std::nullopt;         
+    }
+    else {
+        early_bail(var, expr_statement(tokens, index, line), Statement);
+        condition = std::move(std::get<ExpressionStatement>(var.statement).expr);
+    }
+
+    if(peek_matches(RIGHT_PAREN)) {
+        increment = std::nullopt;         
+    }
+    else {
+        early_bail(var, expression(tokens, index, line), Expression);
+        increment = std::move(var);
+    }
+
+
+    consume(RIGHT_PAREN, "Expected right parentheses");
+
+
+    early_bail(execution, statement(tokens, index, line), Statement);
+
+    BlockStatement statement = {};
+    WhileStatement loop =  {};
+    if(initializer) {
+        statement.statements.push_back(std::move(initializer.value()));
+    }
+
+    if(condition) {
+        loop.expression = std::move(condition.value()); 
+    }
+    else {
+        loop.expression = Literal {
+            .value = true
+        };
+    }
+
+    BlockStatement inner = {};
+    inner.statements.push_back(std::move(execution));
+    if(increment) {
+        inner.statements.push_back(ExpressionStatement {
+            .expr = std::move(increment.value())
+        });
+    }
+    loop.statement = std::make_unique<Statement>(std::move(inner));
+    statement.statements.push_back(std::move(loop));
+
+    return statement;
+}
+
 std::variant<Statement, std::true_type> if_statement(const std::vector<Token>& tokens, size_t& index, size_t& line) {
     ConditionalChainStatement block{};
 
@@ -440,6 +510,9 @@ std::variant<Statement, std::true_type> statement(const std::vector<Token>& toke
     }
     if(match(WHILE)) {
         return while_statement(tokens, index, line);
+    }
+    if(match(FOR)) {
+        return for_statement(tokens, index, line);
     }
 
 
