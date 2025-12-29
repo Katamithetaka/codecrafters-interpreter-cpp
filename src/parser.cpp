@@ -360,13 +360,22 @@ std::variant<Statement, std::true_type> block(const std::vector<Token>& tokens, 
     return block;
 }
 
+std::variant<Statement, std::true_type> condition_block(const std::vector<Token>& tokens, size_t& index, size_t& line) {
+    if(match(VAR)) {
+        error(VAR{}, "Expected expression", line);
+        return std::true_type{};
+    }
+
+    return statement(tokens, index, line);
+}
+
 std::variant<ConditionalStatement, std::true_type> conditional(const std::vector<Token>& tokens, size_t& index, size_t& line)
 {
     consume(LEFT_PAREN, "Couldn't find condition '(' for if statement");
     early_bail(expression_v, expression(tokens, index, line), Expression);
     consume(RIGHT_PAREN, "Couldn't find end condition ')' for if statement");
     
-    early_bail(result, statement(tokens, index, line), Statement);
+    early_bail(result, condition_block(tokens, index, line), Statement);
 
     return ConditionalStatement {
         .statement = std::make_unique<Statement>(std::move(result)),
@@ -426,7 +435,7 @@ std::variant<Statement, std::true_type> for_statement(const std::vector<Token>& 
     consume(RIGHT_PAREN, "Expected right parentheses");
 
 
-    early_bail(execution, statement(tokens, index, line), Statement);
+    early_bail(execution, condition_block(tokens, index, line), Statement);
 
     BlockStatement statement = {};
     WhileStatement loop =  {};
@@ -473,7 +482,7 @@ std::variant<Statement, std::true_type> if_statement(const std::vector<Token>& t
         else if(!found_single_else_already) {
             found_single_else_already = true;
 
-            early_bail(result, statement(tokens, index, line), Statement);
+            early_bail(result, condition_block(tokens, index, line), Statement);
 
             block.statements.push_back({
                 .statement = std::make_unique<Statement>(std::move(result)),
