@@ -44,12 +44,12 @@ for(auto scope = scopes.rbegin(); scope != scopes.rend(); ++scope) {
 
 
 bool run(Interpreter* interpreter, const ExpressionStatement& statement) {
-    auto result = statement.evaluate(interpreter);
+    auto result = statement.expr.evaluate(interpreter);
     return result.is_error;
 }
 
 bool run(Interpreter* interpreter, const PrintStatement& statement) {
-    auto result = statement.evaluate(interpreter);
+    auto result = statement.expr.evaluate(interpreter);
     if(result.is_error) return result.is_error;
     std::cout << result << std::endl;
     return false;
@@ -101,6 +101,17 @@ bool run(Interpreter* interpreter, const ConditionalChainStatement& statement) {
             interpreter->pop_scope();
             continue;
         }
+    }
+
+    return false;
+}
+
+bool run(Interpreter* interpreter, const WhileStatement& statement) {
+    while(true) {
+        auto expr = statement.expression.evaluate(interpreter).apply(UnaryOp::BANG);
+        if(expr.is_error || !std::holds_alternative<bool>(expr.value)) return true;
+        if(std::get<bool>(expr.value)) break;
+        run(interpreter, *statement.statement);
     }
 
     return false;

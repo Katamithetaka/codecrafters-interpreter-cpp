@@ -8,31 +8,25 @@
 struct PrintStatement {
     Expression expr;
 
-    EvaluateResult evaluate(Interpreter* i) const {
-        return expr.evaluate(i); 
-    }
+
 };
 
 struct ExpressionStatement {
     Expression expr;
 
-    EvaluateResult evaluate(Interpreter* i) const {
-        return expr.evaluate(i); 
-    }
+
 };
 
 struct VariableDeclarationStatement  {    
     Identifier identifier;
     Expression value; 
 
-    EvaluateResult evaluate(Interpreter* i) const;
 };
 
 struct Statement;
 
 struct BlockStatement {
     std::vector<Statement> statements;
-    EvaluateResult evaluate(Interpreter* i) const;
 };
 
 struct ConditionalStatement {
@@ -40,14 +34,18 @@ struct ConditionalStatement {
     Expression expression;
 };
 
+struct WhileStatement {
+    std::unique_ptr<Statement> statement;
+    Expression expression;
+};
+
 struct ConditionalChainStatement {
     std::vector<ConditionalStatement> statements;
 
-    EvaluateResult evaluate(Interpreter* i) const;
 };
 
 struct Statement {
-    std::variant<PrintStatement, ExpressionStatement, VariableDeclarationStatement, BlockStatement, ConditionalChainStatement> statement;
+    std::variant<PrintStatement, ExpressionStatement, VariableDeclarationStatement, BlockStatement, ConditionalChainStatement, WhileStatement> statement;
 
     Statement(){}
 
@@ -68,6 +66,10 @@ struct Statement {
     }
 
     Statement(ConditionalChainStatement v) {
+        statement = std::move(v);
+    }
+
+    Statement(WhileStatement v) {
         statement = std::move(v);
     }
 };

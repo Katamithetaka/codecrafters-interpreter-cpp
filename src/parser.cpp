@@ -360,34 +360,45 @@ std::variant<Statement, std::true_type> block(const std::vector<Token>& tokens, 
     return block;
 }
 
-std::variant<Statement, std::true_type> if_statement(const std::vector<Token>& tokens, size_t& index, size_t& line) {
-    ConditionalChainStatement block{};
-
+std::variant<ConditionalStatement, std::true_type> conditional(const std::vector<Token>& tokens, size_t& index, size_t& line)
+{
     consume(LEFT_PAREN, "Couldn't find condition '(' for if statement");
     early_bail(expression_v, expression(tokens, index, line), Expression);
     consume(RIGHT_PAREN, "Couldn't find end condition ')' for if statement");
     
     early_bail(result, statement(tokens, index, line), Statement);
 
-    block.statements.push_back(std::move(ConditionalStatement {
+    return ConditionalStatement {
         .statement = std::make_unique<Statement>(std::move(result)),
         .expression = std::move(expression_v),
-    }));
+    };
+}
+
+
+std::variant<Statement, std::true_type> while_statement(const std::vector<Token>& tokens, size_t& index, size_t& line) {
+    
+    early_bail(first, conditional(tokens, index, line), ConditionalStatement);
+
+
+    return WhileStatement{
+        .statement = std::move(first.statement),
+        .expression = std::move(first.expression),
+    };
+}
+
+std::variant<Statement, std::true_type> if_statement(const std::vector<Token>& tokens, size_t& index, size_t& line) {
+    ConditionalChainStatement block{};
+
+    early_bail(first, conditional(tokens, index, line), ConditionalStatement);
+    block.statements.push_back(std::move(first));
     
     bool found_single_else_already = false;
     while(match(ELSE)) {
         if(!found_single_else_already && match(IF))  {
-            consume(LEFT_PAREN, "Couldn't find condition '(' for if statement");
-            early_bail(expression_v, expression(tokens, index, line), Expression);
-            consume(RIGHT_PAREN, "Couldn't find end condition ')' for if statement");
-            
-            early_bail(result, statement(tokens, index, line), Statement);
+            early_bail(statement, conditional(tokens, index, line), ConditionalStatement);
 
 
-            block.statements.push_back(std::move(ConditionalStatement {
-                .statement = std::make_unique<Statement>(std::move(result)),
-                .expression = std::move(expression_v),
-            }));    
+            block.statements.push_back(std::move(statement));
         }
         else if(!found_single_else_already) {
             found_single_else_already = true;
@@ -427,6 +438,10 @@ std::variant<Statement, std::true_type> statement(const std::vector<Token>& toke
     if(match(IF)) {
         return if_statement(tokens, index, line);
     }
+    if(match(WHILE)) {
+        return while_statement(tokens, index, line);
+    }
+
 
 
     return expr_statement(tokens, index, line);

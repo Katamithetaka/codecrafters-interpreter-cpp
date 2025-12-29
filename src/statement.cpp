@@ -1,6 +1,6 @@
 #include "statement.hpp"
 #include "expression.hpp"
-#include "interpreter.hpp"
+#include <variant>
 
 std::ostream& operator<<(std::ostream& os, const ExpressionStatement& statement) {
     return os << statement.expr;
@@ -37,14 +37,22 @@ std::ostream& operator<<(std::ostream& os, const ConditionalChainStatement& bloc
         else if(i != block.statements.size() - 1) {
             os << "else " << block.statements[i] << "\n";
         }
-        else {
+        else if(std::holds_alternative<Literal>(block.statements[i].expression.expr) && std::holds_alternative<bool>(std::get<Literal>(block.statements[i].expression.expr).value) && std::get<bool>(std::get<Literal>(block.statements[i].expression.expr).value)) {
             os << "else " << block.statements[i].statement << "\n";
+        }
+        else {
+            os << "else " << block.statements[i] << "\n";
         }
         
     }
 
     return os;
 }
+
+std::ostream& operator<<(std::ostream& os, const WhileStatement& block) {
+    return os << "while (" << block.expression << ") " << block.statement; 
+}
+
 
 std::ostream& operator<<(std::ostream& os, const Statement& statement) {
     std::visit([&os](const auto& v) {
@@ -54,21 +62,3 @@ std::ostream& operator<<(std::ostream& os, const Statement& statement) {
     return os;
 }
 
-EvaluateResult VariableDeclarationStatement::evaluate(Interpreter* i) const {
-    if(!i) {
-        return EvaluateResult {
-            .value = nullptr,
-            .is_error = true,
-        };
-    }
-
-    auto v = this->value.evaluate(i);
-    if(v.is_error) return v;
-
-    i->declare_variable(this->identifier.name, v.value);
-
-    return EvaluateResult {
-        .value = nullptr,
-        .is_error = false
-    };
-}
