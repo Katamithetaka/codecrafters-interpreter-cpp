@@ -1,4 +1,4 @@
-#pragma once 
+#pragma once
 
 #include "expression.hpp"
 #include <iostream>
@@ -17,9 +17,9 @@ struct ExpressionStatement {
 
 };
 
-struct VariableDeclarationStatement  {    
+struct VariableDeclarationStatement  {
     Identifier identifier;
-    Expression value; 
+    Expression value;
 
 };
 
@@ -27,6 +27,9 @@ struct Statement;
 
 struct BlockStatement {
     std::vector<Statement> statements;
+};
+
+struct UnscoppedBlockStatement : public BlockStatement {
 };
 
 struct ConditionalStatement {

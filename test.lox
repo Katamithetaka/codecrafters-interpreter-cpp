@@ -1,17 +1,23 @@
-var celsius = 85;
-var fahrenheit = 0;
-var isHot = false;
+var baz = "after";
+print baz;
+{
+  var baz = "before";
+  print baz;
+
+  for (var baz = 0; baz < 1; baz = baz + 1) {
+    print baz;
+    var baz = -1;
+    print baz;
+  }
+}
 
 {
-  fahrenheit = celsius * 9 / 5 + 32;
-  print celsius; print fahrenheit;
+  for (var baz = 0; baz > 0; baz = baz + 1) {}
 
-  if (celsius > 30) {
-    isHot = true;
-    print "It's a hot day. Stay hydrated!";
-  } else {
-    print "It's cold today. Wear a jacket!";
+  var baz = "after";
+  print baz;
+
+  for (baz = 0; baz < 1; baz = baz + 1) {
+    print baz;
   }
-
-  if (isHot) { print "Use sunscreen!"; }
 }

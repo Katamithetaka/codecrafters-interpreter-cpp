@@ -2,6 +2,7 @@
 #include "expression.hpp"
 #include "statement.hpp"
 #include "tokens.hpp"
+#include "value.hpp"
 #include <cstddef>
 #include <iomanip>
 #include <ios>
@@ -59,7 +60,7 @@ if(match(LESS_EQUAL)) x = OpType::LESS_EQUAL;\
 
 #if 0
 #define debug_log std::cerr
-#else 
+#else
 #define debug_log std::stringstream ss ## __LINE__; ss ## __LINE__
 #endif
 #define error_bail(token, message) error(token, message, line); return std::true_type{};
@@ -79,7 +80,7 @@ if(match(LESS_EQUAL)) x = OpType::LESS_EQUAL;\
             }\
             advance();
 
-    
+
 template<typename... Ts>
 constexpr bool holds_any(const Token& v) {
     return (std::holds_alternative<Ts>(v) || ...);
@@ -93,7 +94,7 @@ constexpr bool holds_any(const Token& v) {
 const Token& peek_next(const std::vector<Token>& tokens, size_t& index, size_t& line) {
     while(std::holds_alternative<NEW_LINE>(tokens[index])) { advance(); ++line; }
     return index < tokens.size() ? tokens[index] : tokens[tokens.size() - 1];
-} 
+}
 
 
 #define early_bail(x, value, type) type x;\
@@ -108,6 +109,7 @@ void error(Token token, std::string message, size_t& line) {
 }
 
 std::variant<Expression, std::true_type> primary(const std::vector<Token>& tokens, size_t& index, size_t& line);
+std::variant<Expression, std::true_type> call(const std::vector<Token>& tokens, size_t& index, size_t& line);
 std::variant<Expression, std::true_type> unary(const std::vector<Token>& tokens, size_t& index, size_t& line);
 std::variant<Expression, std::true_type> factor(const std::vector<Token>& tokens, size_t& index, size_t& line);
 std::variant<Expression, std::true_type> term(const std::vector<Token>& tokens, size_t& index, size_t& line);
@@ -130,7 +132,7 @@ std::variant<Expression, std::true_type> or_expr(const std::vector<Token>& token
 
     while(match(OR)) {
         early_bail(right, and_expr(tokens, index, line), Expression);
-        
+
         expr = OrExpression { .left = std::make_unique<Expression>(std::move(expr)), .right =  std::make_unique<Expression>(std::move(right)) };
     }
 
@@ -143,7 +145,7 @@ std::variant<Expression, std::true_type> and_expr(const std::vector<Token>& toke
 
     while(match(AND)) {
         early_bail(right, equality(tokens, index, line), Expression);
-        
+
         expr = AndExpression { .left = std::make_unique<Expression>(std::move(expr)), .right =  std::make_unique<Expression>(std::move(right)) };
     }
 
@@ -184,7 +186,7 @@ std::variant<Expression, std::true_type> equality(const std::vector<Token>& toke
         };
     }
 
-    
+
 
     return expr;
 }
@@ -204,7 +206,7 @@ std::variant<Expression, std::true_type> comparison(const std::vector<Token>& to
         };
     }
 
-    
+
 
     return expr;
 }
@@ -224,7 +226,7 @@ std::variant<Expression, std::true_type> term(const std::vector<Token>& tokens, 
         };
     }
 
-    
+
 
     return expr;
 }
@@ -245,7 +247,7 @@ std::variant<Expression, std::true_type> factor(const std::vector<Token>& tokens
         };
     }
 
-    
+
 
     return expr;
 }
@@ -263,7 +265,7 @@ std::variant<Expression, std::true_type> unary(const std::vector<Token>& tokens,
         };
     }
 
-    return primary(tokens, index, line);
+    return call(tokens, index, line);
 }
 
 std::variant<Identifier, std::true_type> identifier(const std::vector<Token>& tokens, size_t& index, size_t& line) {
@@ -280,12 +282,39 @@ std::variant<Identifier, std::true_type> identifier(const std::vector<Token>& to
 
 }
 
+std::variant<std::vector<Expression>, std::true_type> finish_call(const std::vector<Token>& tokens, size_t& index, size_t& line) {
+    std::vector<Expression> arguments;
+    if(!peek_matches(RIGHT_PAREN)) {
+        do {
+            early_bail(expr, expression(tokens, index, line), Expression);
+            arguments.push_back(std::move(expr));
+        } while(match(COMMA));
+    }
+
+    consume(RIGHT_PAREN, "Expect ')' after arguments");
+    return arguments;
+}
+
+std::variant<Expression, std::true_type> call(const std::vector<Token>& tokens, size_t& index, size_t& line) {
+    early_bail(expr, primary(tokens, index, line), Expression);
+
+    while (match(LEFT_PAREN)) {
+        early_bail(arguments, finish_call(tokens, index, line), std::vector<Expression>);
+        expr = FunctionCall {
+            .expression = std::make_unique<Expression>(std::move(expr)),
+            .arguments = std::move(arguments)
+        };
+    }
+
+    return expr;
+}
+
 std::variant<Expression, std::true_type> primary(const std::vector<Token>& tokens, size_t& index, size_t& line) {
     debug_log << "parsing primary" << std::endl;
 
     literal_cases(literals);
     if(literals.has_value()) {
-        return literals.value();
+        return std::move(literals.value());
     }
     match_assign(IDENTIFIER, variable) {
         std::string& name = variable.raw;
@@ -297,7 +326,7 @@ std::variant<Expression, std::true_type> primary(const std::vector<Token>& token
         debug_log << "parsing group" << std::endl;
         early_bail(expr, expression(tokens, index, line), Expression);
         consume(RIGHT_PAREN, "Expected ')' after expression");
-        return Grouping { 
+        return Grouping {
             .expression = std::make_unique<Expression>(std::move(expr))
         };
     }
@@ -374,7 +403,7 @@ std::variant<ConditionalStatement, std::true_type> conditional(const std::vector
     consume(LEFT_PAREN, "Couldn't find condition '(' for if statement");
     early_bail(expression_v, expression(tokens, index, line), Expression);
     consume(RIGHT_PAREN, "Couldn't find end condition ')' for if statement");
-    
+
     early_bail(result, condition_block(tokens, index, line), Statement);
 
     return ConditionalStatement {
@@ -385,7 +414,7 @@ std::variant<ConditionalStatement, std::true_type> conditional(const std::vector
 
 
 std::variant<Statement, std::true_type> while_statement(const std::vector<Token>& tokens, size_t& index, size_t& line) {
-    
+
     early_bail(first, conditional(tokens, index, line), ConditionalStatement);
 
 
@@ -397,14 +426,14 @@ std::variant<Statement, std::true_type> while_statement(const std::vector<Token>
 
 
 std::variant<Statement, std::true_type> for_statement(const std::vector<Token>& tokens, size_t& index, size_t& line) {
-    
+
     std::optional<Statement> initializer;
     std::optional<Expression> condition;
     std::optional<Expression> increment;
 
     consume(LEFT_PAREN, "Expected left parentheses");
     if(match(SEMICOLON)) {
-        initializer = std::nullopt;         
+        initializer = std::nullopt;
     }
     else if(match(VAR)) {
         early_bail(var, variable_declare_statement(tokens, index, line), Statement);
@@ -416,7 +445,7 @@ std::variant<Statement, std::true_type> for_statement(const std::vector<Token>& 
     }
 
     if(match(SEMICOLON)) {
-        condition = std::nullopt;         
+        condition = std::nullopt;
     }
     else {
         early_bail(var, expr_statement(tokens, index, line), Statement);
@@ -424,7 +453,7 @@ std::variant<Statement, std::true_type> for_statement(const std::vector<Token>& 
     }
 
     if(peek_matches(RIGHT_PAREN)) {
-        increment = std::nullopt;         
+        increment = std::nullopt;
     }
     else {
         early_bail(var, expression(tokens, index, line), Expression);
@@ -444,7 +473,7 @@ std::variant<Statement, std::true_type> for_statement(const std::vector<Token>& 
     }
 
     if(condition) {
-        loop.expression = std::move(condition.value()); 
+        loop.expression = std::move(condition.value());
     }
     else {
         loop.expression = Literal {
@@ -470,7 +499,7 @@ std::variant<Statement, std::true_type> if_statement(const std::vector<Token>& t
 
     early_bail(first, conditional(tokens, index, line), ConditionalStatement);
     block.statements.push_back(std::move(first));
-    
+
     bool found_single_else_already = false;
     while(match(ELSE)) {
         if(!found_single_else_already && match(IF))  {
@@ -551,6 +580,23 @@ std::ostream& operator<<(std::ostream& os, const UnaryExpression& expr) {
     return os << "(" << expr.op << " " << *expr.expression << ")";
 }
 
+std::ostream& operator<<(std::ostream& os, const FunctionCall& expr) {
+    os << *expr.expression << "(";
+    size_t i = 0;
+    for(auto& argument : expr.arguments) {
+        if(i != expr.arguments.size() - 1) {
+            os << argument << ", ";
+        }
+        else {
+            os << argument;
+        }
+        ++i;
+    }
+    os << ")";
+    return os;
+
+}
+
 std::ostream& operator<<(std::ostream& os, const OpType& op) {
     switch (op) {
         case OpType::PLUS: return os << '+';
@@ -597,6 +643,9 @@ std::ostream& operator<<(std::ostream& os, const Literal& literal) {
         [&](bool v) {
             os << std::boolalpha << v;
         },
+        [&](const StateFnPtr& fn) {
+
+        }
     }, literal.value);
     return os;
 
@@ -616,8 +665,8 @@ std::ostream& operator<<(std::ostream& os, const AssignmentExpression& g) {
 
 std::ostream& operator<<(std::ostream& os, const LogicalExpression& g) {
     std::visit(overloads{
-         [&](const AndExpression& e) { os << "(and " << e.left << " " << e.right << ")"; }, 
-         [&](const OrExpression& e) { os << "(or " << e.left << " " << e.right << ")"; } 
+         [&](const AndExpression& e) { os << "(and " << e.left << " " << e.right << ")"; },
+         [&](const OrExpression& e) { os << "(or " << e.left << " " << e.right << ")"; }
     }, g.expr);
 
     return os;

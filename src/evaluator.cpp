@@ -1,18 +1,11 @@
 #include "expression.hpp"
 #include "interpreter.hpp"
+#include "value.hpp"
 #include <cstddef>
 #include <iomanip>
 #include <iostream>
 #include <ios>
 #include <variant>
-
-EvaluateResult error(std::string error) {
-    std::cerr << error << std::endl;
-    return EvaluateResult {
-        .value = nullptr,
-        .is_error = true,
-    };
-}
 
 
 
@@ -31,7 +24,7 @@ EvaluateResult UnaryExpression::evaluate(Interpreter* _) const {
 EvaluateResult Literal::evaluate(Interpreter* _) const {
     return EvaluateResult {
         .value = value,
-        .is_error = false
+        .state = EvaluateResultState::Ok
     };
 }
 
@@ -42,36 +35,36 @@ EvaluateResult Grouping::evaluate(Interpreter* _) const {
 EvaluateResult EvaluateResult::apply(UnaryOp op) {
 
 
-    if(is_error) { return *this; }
+    if(is_error()) { return *this; }
 
     switch(op) {
-        case UnaryOp::MINUS:     
+        case UnaryOp::MINUS:
             if(!std::holds_alternative<double>(value)) {
                 return error("Unary operator '-' requires a number");
             }
             else {
                 return EvaluateResult {
                     .value = -std::get<double>(value),
-                    .is_error = false,
+                    .state = EvaluateResultState::Ok,
                 };
             }
-        case UnaryOp::BANG: 
+        case UnaryOp::BANG:
             if(std::holds_alternative<std::nullptr_t>(value)) {
                 return EvaluateResult {
                     .value = true,
-                    .is_error = false
+                    .state = EvaluateResultState::Ok
                 };
             }
             else if(std::holds_alternative<bool>(value)) {
                 return EvaluateResult {
                     .value = !std::get<bool>(value),
-                    .is_error = false
+                    .state = EvaluateResultState::Ok
                 };
             }
             else {
                 return EvaluateResult {
                     .value = false,
-                    .is_error = false
+                    .state = EvaluateResultState::Ok
                 };
             }
     }
@@ -82,21 +75,21 @@ EvaluateResult EvaluateResult::apply(UnaryOp op) {
 
 EvaluateResult EvaluateResult::apply(OpType op, EvaluateResult& ev) {
 
-    if(is_error) { return *this; }
-    if(ev.is_error) { return ev; }
+    if(is_error()) { return *this; }
+    if(ev.is_error()) { return ev; }
 
     switch(op) {
-        case OpType::MINUS:     
+        case OpType::MINUS:
             if(!std::holds_alternative<double>(value) || !std::holds_alternative<double>(ev.value)) {
                 return error("Operands must both be numbers");
             }
             else {
                 return EvaluateResult {
                     .value = std::get<double>(value) - std::get<double>(ev.value),
-                    .is_error = false
+                    .state = EvaluateResultState::Ok
                 };
             }
-        case OpType::PLUS: 
+        case OpType::PLUS:
             if(value.index() != ev.value.index()) {
                 return error("Operands for '+' must both be numbers or both be strings");
             }
@@ -104,13 +97,13 @@ EvaluateResult EvaluateResult::apply(OpType op, EvaluateResult& ev) {
             if(std::holds_alternative<double>(value)) {
                 return EvaluateResult {
                     .value = std::get<double>(value) + std::get<double>(ev.value),
-                    .is_error = false
+                    .state = EvaluateResultState::Ok
                 };
             }
             else if(std::holds_alternative<std::string>(value)) {
                 return EvaluateResult {
                     .value = std::get<std::string>(value) + std::get<std::string>(ev.value),
-                    .is_error = false
+                    .state = EvaluateResultState::Ok
                 };
             }
             else {
@@ -123,7 +116,7 @@ EvaluateResult EvaluateResult::apply(OpType op, EvaluateResult& ev) {
 
             return EvaluateResult {
                 .value = std::get<double>(value) * std::get<double>(ev.value),
-                .is_error = false
+                .state = EvaluateResultState::Ok
             };
         case OpType::SLASH:
             if(value.index() != ev.value.index() || !std::holds_alternative<double>(value)) {
@@ -133,17 +126,17 @@ EvaluateResult EvaluateResult::apply(OpType op, EvaluateResult& ev) {
 
             return EvaluateResult {
                 .value = std::get<double>(value) / std::get<double>(ev.value),
-                .is_error = false
+                .state = EvaluateResultState::Ok
             };
         case OpType::EQUAL_EQUAL:
             return EvaluateResult {
                 .value = value == ev.value,
-                .is_error = false
+                .state = EvaluateResultState::Ok
             };
         case OpType::BANG_EQUAL:
             return EvaluateResult {
                 .value = value != ev.value,
-                .is_error = false
+                .state = EvaluateResultState::Ok
             };
         case OpType::GREATER:
             if(value.index() != ev.value.index() || !std::holds_alternative<double>(value)) {
@@ -153,7 +146,7 @@ EvaluateResult EvaluateResult::apply(OpType op, EvaluateResult& ev) {
 
             return EvaluateResult {
                 .value = std::get<double>(value) > std::get<double>(ev.value),
-                .is_error = false
+                .state = EvaluateResultState::Ok
             };
         case OpType::LESS:
             if(value.index() != ev.value.index() || !std::holds_alternative<double>(value)) {
@@ -163,7 +156,7 @@ EvaluateResult EvaluateResult::apply(OpType op, EvaluateResult& ev) {
 
             return EvaluateResult {
                 .value = std::get<double>(value) < std::get<double>(ev.value),
-                .is_error = false
+                .state = EvaluateResultState::Ok
             };
         case OpType::GREATER_EQUAL:
             if(value.index() != ev.value.index() || !std::holds_alternative<double>(value)) {
@@ -173,7 +166,7 @@ EvaluateResult EvaluateResult::apply(OpType op, EvaluateResult& ev) {
 
             return EvaluateResult {
                 .value = std::get<double>(value) >= std::get<double>(ev.value),
-                .is_error = false
+                .state = EvaluateResultState::Ok
             };
         case OpType::LESS_EQUAL:
             if(value.index() != ev.value.index() || !std::holds_alternative<double>(value)) {
@@ -183,7 +176,7 @@ EvaluateResult EvaluateResult::apply(OpType op, EvaluateResult& ev) {
 
             return EvaluateResult {
                 .value = std::get<double>(value) <= std::get<double>(ev.value),
-                .is_error = false
+                .state = EvaluateResultState::Ok
             };
     }
 
@@ -192,7 +185,7 @@ EvaluateResult EvaluateResult::apply(OpType op, EvaluateResult& ev) {
 }
 
 std::ostream& operator<<(std::ostream& os, const EvaluateResult& ev) {
-    if(ev.is_error) return os;
+    if(ev.is_error()) return os;
 
     if(std::holds_alternative<double>(ev.value)) {
         return os << std::setprecision(15) << std::defaultfloat << std::get<double>(ev.value);
@@ -213,44 +206,68 @@ std::ostream& operator<<(std::ostream& os, const EvaluateResult& ev) {
 EvaluateResult Identifier::evaluate(Interpreter* interpreter) const {
     if(interpreter) {
         auto result = interpreter->get_identifier(this->name);
-        if(result.is_error) return error("Unknown identifier " + this->name);
-        return result;
+        if(!result) return EvaluateResult::error("Unknown identifier " + this->name);
+        return EvaluateResult {
+            .value = result.value(),
+            .state = EvaluateResultState::Ok,
+        };
     }
     else {
-        return error("Tried to fetch identifier without a interpreter instance.");
+        return EvaluateResult::error("Tried to fetch identifier without a interpreter instance.");
     }
 }
 
 EvaluateResult AssignmentExpression::evaluate(Interpreter* interpreter) const {
     if(interpreter) {
         auto right = this->right->evaluate(interpreter);
-        if(right.is_error) return right;
-        auto result = interpreter->assign_variable(std::get<Identifier>(this->left->expr).name, right.value);
-        if(result.is_error) return error("Unknown identifier " + std::get<Identifier>(this->left->expr).name);
-        return result;
+        if(right.is_error()) return right;
+        auto result = interpreter->assign_identifier(std::get<Identifier>(this->left->expr).name, std::move(right.value));
+        if(!result) return EvaluateResult::error("Unknown identifier " + std::get<Identifier>(this->left->expr).name);
+        return EvaluateResult {
+            .value = result.value(),
+            .state = EvaluateResultState::Ok,
+        };
     }
     else {
-        return error("Tried to assign to identifier without a interpreter instance.");
+        return EvaluateResult::error("Tried to assign to identifier without a interpreter instance.");
     }
 }
 
 EvaluateResult OrExpression::evaluate(Interpreter* interpreter) const {
     auto left = this->left->evaluate(interpreter);
-    if(left.is_error) return left;
+    if(left.is_error()) return left;
     auto left_truthy = left.apply(UnaryOp::BANG);
-    if(left_truthy.is_error || !std::holds_alternative<bool>(left_truthy.value)) return left_truthy;
+    if(left_truthy.is_error() || !std::holds_alternative<bool>(left_truthy.value)) return left_truthy;
     if(!std::get<bool>(left_truthy.value)) { return left; }
     else { return right->evaluate(interpreter); }
 }
 
 EvaluateResult AndExpression::evaluate(Interpreter* interpreter) const {
     auto left = this->left->evaluate(interpreter);
-    if(left.is_error) return left;
+    if(left.is_error()) return left;
     auto left_truthy = left.apply(UnaryOp::BANG);
-    if(left_truthy.is_error || !std::holds_alternative<bool>(left_truthy.value)) return left_truthy;
+    if(left_truthy.is_error() || !std::holds_alternative<bool>(left_truthy.value)) return left_truthy;
     if(std::get<bool>(left_truthy.value)) { return left; }
     else { return right->evaluate(interpreter); }
 }
 
+EvaluateResult FunctionCall::evaluate(Interpreter* interpreter) const {
+    StateFnPtr ptr;
+    if (std::holds_alternative<Identifier>(this->expression->expr)) {
+        auto result = interpreter->resolve_function(std::get<Identifier>(this->expression->expr).name, arguments.size());
+        if(result) ptr = result.value();
+        else return  EvaluateResult::error("Expected Function to call (could be invalid number of arguments)");
+    }
+    else {
 
 
+        auto func = this->expression->evaluate(interpreter);
+        if(func.is_error()) return func;
+        if(!std::holds_alternative<StateFnPtr>(func.value)) {
+            return EvaluateResult::error("Expected Function to call");
+
+        }
+    }
+
+    return interpreter->call_function(ptr, this->arguments);
+}

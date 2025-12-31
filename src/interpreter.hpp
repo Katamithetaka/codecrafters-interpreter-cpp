@@ -1,28 +1,39 @@
 #pragma once
+#include <memory>
+#include <vector>
+#include "value.hpp"
 #include "expression.hpp"
 #include "statement.hpp"
-#include <vector>
-#include <unordered_map>
-
-
-struct Scope {
-    std::unordered_map<std::string, ValueType> variables;
-};
+#include "memory"
 
 struct Interpreter {
     Interpreter() {
-        push_scope();
+
+        scope->declare_identifier("clock", std::make_shared<ClockFunc>(scope));
     }
 
-    std::vector<Scope> scopes;
-  
+    std::shared_ptr<Scope> scope = std::make_shared<Scope>();
+
 
     bool pop_scope();
     void push_scope();
 
-    void declare_variable(std::string key, ValueType value);
-    EvaluateResult get_identifier(std::string key);
-    EvaluateResult assign_variable(std::string key, ValueType value);
+    void push_fn_scope(StateFn& function) {
+        scope = std::make_shared<FunctionScope>(function, function.closure, std::move(scope));
+    }
+
+
+
+
+
+    ValueType& declare_identifier(std::string&& key, ValueType&& value);
+    ValueType& declare_identifier(const std::string& key, const ValueType& value);
+    OptionalRef<ValueType> get_identifier(const std::string& key);
+    EvaluateResult call_function(StateFnPtr& fn, const std::vector<Expression>& args);
+    OptionalRef<StateFnPtr> resolve_function(const std::string& key, size_t arguments_count);
+
+
+    OptionalRef<ValueType> assign_identifier(const std::string& key, const ValueType& value);
 };
 
 bool run(Interpreter& interpreter, const std::vector<Statement>&);

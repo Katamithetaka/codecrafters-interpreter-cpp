@@ -34,9 +34,9 @@ int main(int argc, char *argv[]) {
 
     if (command == "tokenize") {
         std::string file_contents = read_file_contents(argv[2]);
-        
+
         // TODO: Uncomment the code below to pass the first stage
-        
+
         Scanner scanner;
         bool scan_error = scan(scanner, file_contents);
         dump_scanner(scanner);
@@ -45,12 +45,12 @@ int main(int argc, char *argv[]) {
         if(scan_error) {
             return LEXCIAL_ERROR;
         }
-    } 
+    }
     else if(command == "parse") {
         std::string file_contents = read_file_contents(argv[2]);
-        
+
         // TODO: Uncomment the code below to pass the first stage
-        
+
         Scanner scanner;
         bool scan_error = scan(scanner, file_contents);
 
@@ -76,9 +76,9 @@ int main(int argc, char *argv[]) {
 
     else if(command == "evaluate") {
         std::string file_contents = read_file_contents(argv[2]);
-        
+
         // TODO: Uncomment the code below to pass the first stage
-        
+
         Scanner scanner;
         bool scan_error = scan(scanner, file_contents);
 
@@ -100,7 +100,7 @@ int main(int argc, char *argv[]) {
 
         auto result = std::get<Expression>(parse_error).evaluate(nullptr);
 
-        if(result.is_error) {
+        if(result.is_error()) {
             std::cerr << "runtime error";
             return RUNTIME_ERROR;
         }
@@ -109,9 +109,9 @@ int main(int argc, char *argv[]) {
     }
     else if (command == "run") {
         std::string file_contents = read_file_contents(argv[2]);
-        
+
         // TODO: Uncomment the code below to pass the first stage
-        
+
         Scanner scanner;
         bool scan_error = scan(scanner, file_contents);
 

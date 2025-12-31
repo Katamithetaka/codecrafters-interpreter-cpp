@@ -1,8 +1,11 @@
 #pragma once
-#include <cstddef>
 #include <memory>
+#include <optional>
 #include <variant>
 #include <string>
+#include <vector>
+#include <iostream>
+#include "value.hpp"
 struct Expression;
 
 enum class OpType {
@@ -23,18 +26,53 @@ enum class UnaryOp {
     BANG
 };
 
-using ValueType = std::variant<std::string, double, bool, std::nullptr_t>;
-
 struct Interpreter;
+
+enum class EvaluateResultState {
+    Error,
+    Ok,
+    Return,
+    Break,
+    Continue
+};
 
 struct EvaluateResult {
     ValueType value;
-    bool is_error;
+    EvaluateResultState state = EvaluateResultState::Ok;
 
     EvaluateResult apply(OpType op, EvaluateResult& right);
     EvaluateResult apply(UnaryOp op);
 
+    [[nodiscard]] constexpr bool is_error() const noexcept { return state == EvaluateResultState::Error; }
+    [[nodiscard]] constexpr bool is_ok() const noexcept { return state == EvaluateResultState::Ok; }
+    [[nodiscard]] constexpr bool is_return() const noexcept { return state == EvaluateResultState::Return; }
+    [[nodiscard]] constexpr bool is_break() const noexcept { return state == EvaluateResultState::Break; }
+    [[nodiscard]] constexpr bool is_continue() const noexcept { return state == EvaluateResultState::Continue; }
+
+    static EvaluateResult ok(std::optional<ValueType> v = std::nullopt) {
+        if(v) {
+            return EvaluateResult {
+                .value = v.value()
+            };
+        }
+
+        return EvaluateResult {
+            .value = nullptr
+        };
+    }
+
+
+    static EvaluateResult error(std::string error) {
+        std::cerr << error << std::endl;
+        return EvaluateResult {
+            .value = nullptr,
+            .state = EvaluateResultState::Error,
+        };
+    }
 };
+
+
+
 std::ostream& operator<<(std::ostream& os, const EvaluateResult& ev);
 
 struct AssignmentExpression {
@@ -75,6 +113,13 @@ struct BinaryExpression {
     EvaluateResult evaluate(Interpreter* interpreter) const;
 };
 
+struct FunctionCall {
+    std::unique_ptr<Expression> expression;
+    std::vector<Expression> arguments;
+
+    EvaluateResult evaluate(Interpreter*) const;
+};
+
 struct UnaryExpression {
     UnaryOp op;
     std::unique_ptr<Expression> expression;
@@ -100,12 +145,12 @@ struct Identifier {
 
 struct Expression {
 
-    std::variant<AssignmentExpression, BinaryExpression, UnaryExpression, LogicalExpression, Grouping, Literal, Identifier> expr;
+    std::variant<FunctionCall, AssignmentExpression, BinaryExpression, UnaryExpression, LogicalExpression, Grouping, Literal, Identifier> expr;
 
     Expression(){}
 
-    Expression(const Literal& literal) {
-        expr = literal;
+    Expression(Literal&& literal) {
+        expr = std::move(literal);
     }
 
     Expression(UnaryExpression&& literal) {
@@ -136,6 +181,10 @@ struct Expression {
         expr = LogicalExpression {.expr = std::move(expression)};
     }
 
+    Expression(FunctionCall&& expression) {
+        expr = std::move(expression);
+    }
+
     EvaluateResult evaluate(Interpreter* i) const {
         return std::visit([i](const auto& ev) {
             return ev.evaluate(i);
@@ -152,4 +201,3 @@ std::ostream& operator<<(std::ostream& os, const Grouping&);
 std::ostream& operator<<(std::ostream& os, const Identifier&);
 std::ostream& operator<<(std::ostream& os, const Expression&);
 std::ostream& operator<<(std::ostream& os, const AssignmentExpression&);
-

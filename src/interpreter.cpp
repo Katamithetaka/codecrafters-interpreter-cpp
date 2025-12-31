@@ -1,99 +1,121 @@
 #include "interpreter.hpp"
 #include "expression.hpp"
 #include "statement.hpp"
+#include "value.hpp"
 #include <iostream>
 #include <variant>
+#include <chrono>
 
-void Interpreter::declare_variable(std::string key, ValueType value) {
-    scopes.back().variables.insert_or_assign(std::move(key), std::move(value));
+#if 0
+#define debug_log std::cerr
+#else
+#define debug_log std::stringstream ss ## __LINE__; ss ## __LINE__
+#endif
+
+ValueType& Interpreter::declare_identifier(std::string&& key, ValueType&& value) {
+    auto& result = scope->declare_identifier(std::move(key), std::move(value));
+    for(auto& ident: scope->identifiers) {
+        debug_log << ident.first << std::endl;
+    }
+    debug_log << "===" << std::endl;
+    return result;
 }
 
-EvaluateResult Interpreter::get_identifier(std::string key) {
-    for(auto scope = scopes.rbegin(); scope != scopes.rend(); ++scope) {
-        if(scope->variables.contains(key)) {
-            return EvaluateResult {
-                .value = scope->variables.at(key),
-                .is_error = false
-            };
-        }
+ValueType& Interpreter::declare_identifier(const std::string& key, const ValueType& value) {
+    auto& result = scope->declare_identifier(std::move(key), std::move(value));
+    for(auto& ident: scope->identifiers) {
+        debug_log << ident.first << std::endl;
+    }
+    debug_log << "===" << std::endl;
+    return scope->declare_identifier(key, value);
+}
+
+OptionalRef<ValueType> Interpreter::get_identifier(const std::string& key) {
+    debug_log << "resolving " << key << " value: " << scope->get_identifier(key) << std::endl;
+    return scope->get_identifier(key);
+}
+
+
+OptionalRef<ValueType> Interpreter::assign_identifier(const std::string& key, const ValueType& v) {
+    if(auto value = scope->get_identifier(key)) {
+
+        return value.value() = std::move(v);
     }
 
-    return EvaluateResult {
-        .value = nullptr,
-        .is_error = true
-    };
+    return std::nullopt;
 }
 
-EvaluateResult Interpreter::assign_variable(std::string key, ValueType value) {
-for(auto scope = scopes.rbegin(); scope != scopes.rend(); ++scope) {
-        if(scope->variables.contains(key)) {
-            scope->variables.insert_or_assign(key, value);
-
-            return EvaluateResult {
-                .value = scope->variables.at(key),
-                .is_error = false
-            };
-        }
-    }
-
-    return EvaluateResult {
-        .value = nullptr,
-        .is_error = true
-    };
+OptionalRef<StateFnPtr> Interpreter::resolve_function(const std::string& key, size_t arguments_count) {
+    return scope->resolve_function(key, arguments_count);
 }
 
 
-bool run(Interpreter* interpreter, const ExpressionStatement& statement) {
+
+EvaluateResult run(Interpreter* interpreter, const ExpressionStatement& statement) {
     auto result = statement.expr.evaluate(interpreter);
-    return result.is_error;
+    return result;
 }
 
-bool run(Interpreter* interpreter, const PrintStatement& statement) {
+EvaluateResult run(Interpreter* interpreter, const PrintStatement& statement) {
     auto result = statement.expr.evaluate(interpreter);
-    if(result.is_error) return result.is_error;
+    if(result.is_error()) return result;
     std::cout << result << std::endl;
-    return false;
+    return EvaluateResult::ok();
 }
 
-bool run(Interpreter* interpreter, const VariableDeclarationStatement& statement) {
+EvaluateResult run(Interpreter* interpreter, const VariableDeclarationStatement& statement) {
     auto result = statement.value.evaluate(interpreter);
-    if(result.is_error) return result.is_error;
+    if(result.is_error()) return result;
 
-    interpreter->declare_variable(statement.identifier.name, result.value);
+    interpreter->declare_identifier(statement.identifier.name, result.value);
 
-    return false;
+    return EvaluateResult::ok();
 }
 
-bool run(Interpreter* interpreter, const Statement& statement);
+EvaluateResult run(Interpreter* interpreter, const Statement& statement);
 
-bool run(Interpreter* interpreter, const BlockStatement& statement) {
+EvaluateResult run(Interpreter* interpreter, const BlockStatement& statement) {
     interpreter->push_scope();
 
     for(auto& v : statement.statements) {
-        if(run(interpreter, v)) {
-            return true;
+        auto result = run(interpreter, v);
+        if (result.is_error()) {
+            return result;
         }
     }
 
     interpreter->pop_scope();
 
-    return false;
+    return EvaluateResult::ok();
 }
 
-bool run(Interpreter* interpreter, const ConditionalChainStatement& statement) {
-    
+EvaluateResult run(Interpreter* interpreter, const UnscoppedBlockStatement& statement) {
+
+    for(auto& v : statement.statements) {
+        auto result = run(interpreter, v);
+        if(result.is_error()) {
+            return result;
+        }
+    }
+
+
+    return EvaluateResult::ok();
+}
+
+
+EvaluateResult run(Interpreter* interpreter, const ConditionalChainStatement& statement) {
+
     for(auto& v: statement.statements) {
         interpreter->push_scope();
         auto result = v.expression.evaluate(interpreter);
-        if(result.is_error) return result.is_error;
+        if(result.is_error()) return result;
         auto jump = result.apply(UnaryOp::BANG );
-        if(jump.is_error || !std::holds_alternative<bool>(jump.value)) {
-            return true; // virtually unreachable
-        
-        }
-        
+
+        if(jump.is_error()) return jump;
+        if(!std::holds_alternative<bool>(jump.value)) return EvaluateResult::error("Expected BANG operator to return a boolean. (impl error)");
+
         if(!std::get<bool>(jump.value)) {
-            bool result = run(interpreter, *v.statement);
+            EvaluateResult result = run(interpreter, *v.statement);
             interpreter->pop_scope();
             return result;
         }
@@ -103,48 +125,96 @@ bool run(Interpreter* interpreter, const ConditionalChainStatement& statement) {
         }
     }
 
-    return false;
+    return EvaluateResult::ok();
 }
 
-bool run(Interpreter* interpreter, const WhileStatement& statement) {
+EvaluateResult run(Interpreter* interpreter, const WhileStatement& statement) {
     while(true) {
         auto expr = statement.expression.evaluate(interpreter).apply(UnaryOp::BANG);
-        if(expr.is_error || !std::holds_alternative<bool>(expr.value)) return true;
+        if(expr.is_error()) return expr;
+        if(!std::holds_alternative<bool>(expr.value)) return EvaluateResult::error("Expected BANG operator to return a boolean. (impl error)");
         if(std::get<bool>(expr.value)) break;
         run(interpreter, *statement.statement);
     }
+    return EvaluateResult::ok();
 
-    return false;
 }
 
-bool run(Interpreter* interpreter, const Statement& statement) {
+EvaluateResult run(Interpreter* interpreter, const Statement& statement) {
     return std::visit([&](auto& v) {
         return run(interpreter, v);
     }, statement.statement);
 }
 
 bool run(Interpreter& interpreter, const std::vector<Statement>& statements) {
-    bool error = false;
     for(auto& statement: statements) {
-        error = error || run(&interpreter, statement);
-        if(error) {
-            return error;
+        auto result = run(&interpreter, statement);
+        if(result.is_error()) {
+            return result.is_error();
         }
     }
 
     return false;
 }
 
+EvaluateResult Interpreter::call_function(StateFnPtr& fn, const std::vector<Expression>& arguments) {
+    push_fn_scope(*fn);
+    auto result = fn->execute(this);
+    pop_scope();
+
+    if(result.is_error) { return EvaluateResult::error("Failed to run function."); }
+    return EvaluateResult::ok(result.return_val);
+}
+
+StateFn::FnResult ClockFunc::execute(Interpreter* interpreter) const {
+    const auto p1 = std::chrono::system_clock::now();
+
+    return FnResult {
+        .return_val = (double)(std::chrono::duration_cast<std::chrono::seconds>(p1.time_since_epoch())).count(),
+        .is_error = false,
+    };
+}
+
+StateFn::FnResult StatementFunc::execute(Interpreter* interpreter) const {
+    for (auto& statement: statements) {
+        auto result = run(interpreter, statement);
+        if(result.is_return()) return FnResult {
+            .return_val = result.value,
+            .is_error = false
+        };
+        if(result.is_error()) return FnResult {
+            .return_val = std::nullopt,
+            .is_error = true,
+        };
+    }
+
+    return FnResult {
+        .return_val = std::nullopt,
+        .is_error = false,
+    };
+}
 
 bool Interpreter::pop_scope() {
-    if(scopes.size() <= 1) {
+
+    if(scope->is_fn_scope()) {
+        auto save = ((FunctionScope*)(scope.get()))->save;
+        if(!save) {
+            std::cerr << "Function scope didn't save the scope properly!" << std::endl;
+            return false;
+        }
+
+        scope = std::move(save);
+        return true;
+    }
+
+    if(!scope->parent) {
         std::cerr << "Tried to remove a scope when there was only the global scope (logic error somewhere)" << std::endl;
         return false;
     }
 
-    scopes.pop_back();
+    scope = scope->parent;
     return true;
 }
 void Interpreter::push_scope() {
-    this->scopes.push_back({});
+    this->scope = std::make_shared<Scope>(this->scope);
 }
