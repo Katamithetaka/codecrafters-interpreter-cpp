@@ -58,7 +58,7 @@ if(match(GREATER_EQUAL)) x = OpType::GREATER_EQUAL;\
 if(match(LESS_EQUAL)) x = OpType::LESS_EQUAL;\
 
 
-#if 0
+#if 1
 #define debug_log std::cerr
 #else
 #define debug_log std::stringstream ss ## __LINE__; ss ## __LINE__
@@ -70,7 +70,7 @@ if(match(LESS_EQUAL)) x = OpType::LESS_EQUAL;\
 #define advance() (++index || true)
 
 #define consume(token_type, message) \
-            if(!std::holds_alternative<token_type>(peek())) {\
+            if(!peek_matches(token_type)) {\
                 if(index >= tokens.size()) {\
                     error_bail(EOF_TOKEN{}, message);\
                 }\
@@ -412,6 +412,41 @@ std::variant<ConditionalStatement, std::true_type> conditional(const std::vector
     };
 }
 
+std::variant<std::vector<std::string>, std::true_type> func_args(const std::vector<Token>& tokens, size_t& index, size_t& line)
+{
+    std::vector<std::string> parameters;
+    consume(LEFT_PAREN, "Couldn't find '(' for fun statement");
+    if(!peek_matches(RIGHT_PAREN)) {
+        do {
+            early_bail(arg, identifier(tokens, index, line), Identifier);
+            parameters.push_back(arg.name);
+        } while(match(COMMA));
+    }
+    consume(RIGHT_PAREN, "Couldn't find end ')' for fun statement");
+
+
+    return parameters;
+}
+
+std::variant<Statement, std::true_type> function_define_statement(const std::vector<Token>& tokens, size_t& index, size_t& line) {
+    FunctionDefineStatement return_val;
+    if(peek_matches(IDENTIFIER)) {
+        early_bail(arg, identifier(tokens, index, line), Identifier);
+        return_val.name = arg.name;
+        debug_log << "defining function " << arg.name << std::endl;
+    }
+
+    early_bail(params,func_args(tokens, index, line), std::vector<std::string>);
+    return_val.parameters = params;
+    debug_log << "got function parameters " << params.size() << std::endl;
+    consume(LEFT_BRACE, "Expected '{' to begin function");
+    early_bail(block_1, block(tokens,index, line), Statement);
+    debug_log << "got block" << std::endl;
+    return_val.statements = std::make_shared<BlockStatement>(std::get<BlockStatement>(block_1.statement));
+
+    return return_val;
+}
+
 
 std::variant<Statement, std::true_type> while_statement(const std::vector<Token>& tokens, size_t& index, size_t& line) {
 
@@ -495,7 +530,7 @@ std::variant<Statement, std::true_type> for_statement(const std::vector<Token>& 
 }
 
 std::variant<Statement, std::true_type> if_statement(const std::vector<Token>& tokens, size_t& index, size_t& line) {
-    ConditionalChainStatement block{};
+     ConditionalChainStatement block{};
 
     early_bail(first, conditional(tokens, index, line), ConditionalStatement);
     block.statements.push_back(std::move(first));
@@ -551,6 +586,9 @@ std::variant<Statement, std::true_type> statement(const std::vector<Token>& toke
     }
     if(match(FOR)) {
         return for_statement(tokens, index, line);
+    }
+    if(match(FUN)) {
+        return function_define_statement(tokens, index, line);
     }
 
 
@@ -644,7 +682,7 @@ std::ostream& operator<<(std::ostream& os, const Literal& literal) {
             os << std::boolalpha << v;
         },
         [&](const StateFnPtr& fn) {
-
+            os << "<fn " << fn->name << ">";
         }
     }, literal.value);
     return os;

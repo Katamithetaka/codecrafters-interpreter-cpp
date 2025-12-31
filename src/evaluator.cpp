@@ -199,6 +199,9 @@ std::ostream& operator<<(std::ostream& os, const EvaluateResult& ev) {
     if(std::holds_alternative<bool>(ev.value)) {
         return os << std::boolalpha << std::get<bool>(ev.value);
     }
+    if(std::holds_alternative<StateFnPtr>(ev.value)) {
+        return os << "<fn " << std::get<StateFnPtr>(ev.value)->name << ">";
+    }
 
     return os;
 }

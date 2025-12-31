@@ -3,31 +3,39 @@
 #include "statement.hpp"
 #include "value.hpp"
 #include <iostream>
+#include <memory>
 #include <variant>
 #include <chrono>
 
-#if 0
+#if 1
 #define debug_log std::cerr
 #else
 #define debug_log std::stringstream ss ## __LINE__; ss ## __LINE__
 #endif
 
-ValueType& Interpreter::declare_identifier(std::string&& key, ValueType&& value) {
-    auto& result = scope->declare_identifier(std::move(key), std::move(value));
+EvaluateResult Interpreter::declare_identifier(std::string&& key, ValueType&& value) {
+    auto result = scope->declare_identifier(std::move(key), std::move(value));
     for(auto& ident: scope->identifiers) {
         debug_log << ident.first << std::endl;
     }
     debug_log << "===" << std::endl;
-    return result;
+    if(!result) {
+        return EvaluateResult::error("Can't redeclare a variable in a local scope.");
+    }
+
+    return EvaluateResult::ok();
 }
 
-ValueType& Interpreter::declare_identifier(const std::string& key, const ValueType& value) {
-    auto& result = scope->declare_identifier(std::move(key), std::move(value));
+EvaluateResult Interpreter::declare_identifier(const std::string& key, const ValueType& value) {
+    auto result = scope->declare_identifier(std::move(key), std::move(value));
     for(auto& ident: scope->identifiers) {
         debug_log << ident.first << std::endl;
     }
     debug_log << "===" << std::endl;
-    return scope->declare_identifier(key, value);
+    if(!result) {
+        return EvaluateResult::error("Can't redeclare a variable in a local scope.");
+    }
+    return EvaluateResult::ok();
 }
 
 OptionalRef<ValueType> Interpreter::get_identifier(const std::string& key) {
@@ -140,15 +148,22 @@ EvaluateResult run(Interpreter* interpreter, const WhileStatement& statement) {
 
 }
 
+EvaluateResult run(Interpreter* interpreter, const FunctionDefineStatement& statement) {
+    StateFnPtr ptr = std::make_shared<StatementFunc>(statement.name.value_or("<anonymous_" + std::to_string(StateFn::fn_index()) + ">"), statement.parameters, interpreter->scope, statement.statements);
+    interpreter->declare_identifier(ptr->name, ptr);
+    debug_log << "declared function with name " << ptr->name << " and arguments " << ptr->parameters.size() << std::endl;
+    return EvaluateResult::ok();
+}
+
 EvaluateResult run(Interpreter* interpreter, const Statement& statement) {
-    return std::visit([&](auto& v) {
+    return std::visit([&](const auto& v) {
         return run(interpreter, v);
     }, statement.statement);
 }
 
-bool run(Interpreter& interpreter, const std::vector<Statement>& statements) {
+bool run(Interpreter& interpreter, std::vector<Statement>&& statements) {
     for(auto& statement: statements) {
-        auto result = run(&interpreter, statement);
+        auto result = run(&interpreter, std::move(statement));
         if(result.is_error()) {
             return result.is_error();
         }
@@ -158,7 +173,11 @@ bool run(Interpreter& interpreter, const std::vector<Statement>& statements) {
 }
 
 EvaluateResult Interpreter::call_function(StateFnPtr& fn, const std::vector<Expression>& arguments) {
-    push_fn_scope(*fn);
+    if(fn->parameters.size() != arguments.size()) {
+        return EvaluateResult::error("Invalid arguments to call fn");
+    }
+
+    if(!push_fn_scope(*fn, arguments).is_ok()) return EvaluateResult::error("Couldn't initialize function.");
     auto result = fn->execute(this);
     pop_scope();
 
@@ -176,7 +195,7 @@ StateFn::FnResult ClockFunc::execute(Interpreter* interpreter) const {
 }
 
 StateFn::FnResult StatementFunc::execute(Interpreter* interpreter) const {
-    for (auto& statement: statements) {
+    for (auto& statement: statement->statements) {
         auto result = run(interpreter, statement);
         if(result.is_return()) return FnResult {
             .return_val = result.value,
@@ -216,5 +235,5 @@ bool Interpreter::pop_scope() {
     return true;
 }
 void Interpreter::push_scope() {
-    this->scope = std::make_shared<Scope>(this->scope);
+    this->scope = std::make_shared<LocalScope>(this->scope);
 }

@@ -24,7 +24,7 @@ std::ostream& operator<<(std::ostream& os, const BlockStatement& block) {
 }
 
 std::ostream& operator<<(std::ostream& os, const ConditionalStatement& block) {
-    return os << "if (" << block.expression << ") " << block.statement; 
+    return os << "if (" << block.expression << ") " << block.statement;
 }
 
 
@@ -43,14 +43,32 @@ std::ostream& operator<<(std::ostream& os, const ConditionalChainStatement& bloc
         else {
             os << "else " << block.statements[i] << "\n";
         }
-        
+
     }
 
     return os;
 }
 
 std::ostream& operator<<(std::ostream& os, const WhileStatement& block) {
-    return os << "while (" << block.expression << ") " << block.statement; 
+    return os << "while (" << block.expression << ") " << block.statement;
+}
+
+std::ostream& operator<<(std::ostream& os, const FunctionDefineStatement& block) {
+    os << "fun " << (block.name.has_value() ? block.name.value() : "<anonymous>");
+    os << " (";
+    size_t i = 0;
+   for(auto& param: block.parameters) {
+       if(++i < param.size()) {
+
+           os << param << ",";
+       }
+       else {
+           os << param;
+       }
+   }
+
+   os << ") " << block;
+    return os;
 }
 
 
@@ -61,4 +79,3 @@ std::ostream& operator<<(std::ostream& os, const Statement& statement) {
 
     return os;
 }
-

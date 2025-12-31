@@ -76,22 +76,22 @@ struct EvaluateResult {
 std::ostream& operator<<(std::ostream& os, const EvaluateResult& ev);
 
 struct AssignmentExpression {
-    std::unique_ptr<Expression> left;
-    std::unique_ptr<Expression> right;
+    std::shared_ptr<Expression> left;
+    std::shared_ptr<Expression> right;
 
     EvaluateResult evaluate(Interpreter* interpreter) const;
 };
 
 struct OrExpression {
-    std::unique_ptr<Expression> left;
-    std::unique_ptr<Expression> right;
+    std::shared_ptr<Expression> left;
+    std::shared_ptr<Expression> right;
 
     EvaluateResult evaluate(Interpreter* interpreter) const;
 };
 
 struct AndExpression {
-    std::unique_ptr<Expression> left;
-    std::unique_ptr<Expression> right;
+    std::shared_ptr<Expression> left;
+    std::shared_ptr<Expression> right;
 
     EvaluateResult evaluate(Interpreter* interpreter) const;
 };
@@ -106,15 +106,15 @@ struct LogicalExpression {
 
 
 struct BinaryExpression {
-    std::unique_ptr<Expression> left;
-    std::unique_ptr<Expression> right;
+    std::shared_ptr<Expression> left;
+    std::shared_ptr<Expression> right;
     OpType op;
 
     EvaluateResult evaluate(Interpreter* interpreter) const;
 };
 
 struct FunctionCall {
-    std::unique_ptr<Expression> expression;
+    std::shared_ptr<Expression> expression;
     std::vector<Expression> arguments;
 
     EvaluateResult evaluate(Interpreter*) const;
@@ -122,12 +122,12 @@ struct FunctionCall {
 
 struct UnaryExpression {
     UnaryOp op;
-    std::unique_ptr<Expression> expression;
+    std::shared_ptr<Expression> expression;
     EvaluateResult evaluate(Interpreter*) const;
 };
 
 struct Grouping {
-    std::unique_ptr<Expression> expression;
+    std::shared_ptr<Expression> expression;
     EvaluateResult evaluate(Interpreter*) const;
 };
 

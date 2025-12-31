@@ -5,7 +5,6 @@
 #include <string>
 #include <optional>
 #include <variant>
-#include <iostream>
 #include <memory>
 
 struct Scope;
@@ -142,32 +141,55 @@ struct Scope {
 
 
 
-    ValueType& declare_identifier(std::string&& key, ValueType&& value) {
-        this->identifiers.insert_or_assign(key, value);
-        return this->identifiers[key];
+    virtual bool declare_identifier(std::string&& key, ValueType&& value) = 0;
+    virtual bool declare_identifier(const std::string& key, const ValueType& value) = 0;
+};
+
+struct LocalScope: public Scope {
+    LocalScope(std::shared_ptr<Scope> parent): Scope(parent) {}
+
+    bool declare_identifier(std::string&& key, ValueType&& value) {
+        if(!this->identifiers.insert(std::make_pair(std::move(key), std::move(value))).second) {
+            return false;
+        }
+        return true;
     }
 
 
-    ValueType& declare_identifier(const std::string& key, const ValueType& value) {
-        this->identifiers.insert_or_assign(key, value);
-        return this->identifiers[key];
+    bool declare_identifier(const std::string& key, const ValueType& value) {
+        if(!this->identifiers.insert(std::make_pair(std::move(key), std::move(value))).second) {
+            return false;
+
+        }
+        return true;
     }
 };
 
-struct FunctionScope: public Scope {
+struct FunctionScope: public LocalScope {
     StateFn& fn;
     std::shared_ptr<Scope> save;
-    FunctionScope(StateFn& fn, std::shared_ptr<Scope> parent, std::shared_ptr<Scope>&& save): Scope(parent), fn{fn}, save{std::move(save)} {}
+    FunctionScope(StateFn& fn, std::shared_ptr<Scope> parent, std::shared_ptr<Scope>&& save): LocalScope(parent), fn{fn}, save{std::move(save)} {}
     bool is_fn_scope() override { return true; }
 };
 
+struct GlobalScope: public Scope {
+
+    GlobalScope(): Scope(nullptr){};
 
 
+    bool declare_identifier(std::string&& key, ValueType&& value) {
+        this->identifiers.insert_or_assign(key, value);
+        return true;
+    }
 
-struct StatementFunc: public StateFn {
-    std::vector<Statement> statements;
-    FnResult execute(Interpreter* interpreter) const override;
+
+    bool declare_identifier(const std::string& key, const ValueType& value) {
+        this->identifiers.insert_or_assign(key, value);
+        return true;
+    }
 };
+
+
 
 struct ClockFunc: public StateFn {
     ClockFunc(std::shared_ptr<Scope> closure): StateFn("clock", {}, closure){}
