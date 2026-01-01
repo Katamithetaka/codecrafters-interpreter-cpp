@@ -1,7 +1,26 @@
- fun fib(n) {
-   while(!false) return 55;
- }
+fun returnArg(arg) {
+  print "hereT6";
+  print arg;
+  arg(arg);
+  return arg;
+}
 
- var start = clock();
- print fib(10) == 55;
- print (clock() - start) < 5; // 5 seconds
+print "here";
+fun returnFunCallWithArg(func, arg) {
+  print func;
+  print arg;
+  print "here4";
+
+  return returnArg(func)(arg);
+}
+
+print "here2";
+
+fun printArg(arg) {
+  print "here5";
+  print arg;
+}
+
+print "here3";
+
+returnFunCallWithArg(printArg, "foo");

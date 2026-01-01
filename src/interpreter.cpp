@@ -204,6 +204,7 @@ bool run(Interpreter& interpreter, std::vector<Statement>&& statements) {
 }
 
 EvaluateResult Interpreter::call_function(StateFnPtr& fn, const std::vector<Expression>& arguments) {
+    debug_log << "trying to call fn " << fn->name << " with " << arguments.size() << " args";
     if(fn->parameters.size() != arguments.size()) {
         return EvaluateResult::error("Invalid arguments to call fn");
     }
@@ -215,7 +216,7 @@ EvaluateResult Interpreter::call_function(StateFnPtr& fn, const std::vector<Expr
     pop_scope();
 
     if(result.is_error) { return EvaluateResult::error("Failed to run function."); }
-    return EvaluateResult::return_value(std::move(result));
+    return EvaluateResult::ok(result.return_val);
 }
 
 StateFn::FnResult ClockFunc::execute(Interpreter* interpreter) const {
@@ -232,7 +233,7 @@ StateFn::FnResult StatementFunc::execute(Interpreter* interpreter) const {
         auto result = run(interpreter, statement);
 
         if(result.is_return()) {
-            debug_log << "Return value 1! " << result << std::endl;
+            debug_log << "Return value (execute)! " << result << std::endl;
 
             return FnResult {
                 .return_val = result.value,
@@ -260,7 +261,7 @@ bool Interpreter::pop_scope() {
             return false;
         }
 
-        scope = std::move(save);
+        scope = save;
         return true;
     }
 

@@ -268,8 +268,8 @@ EvaluateResult FunctionCall::evaluate(Interpreter* interpreter) const {
         if(func.is_error()) return func;
         if(!std::holds_alternative<StateFnPtr>(func.value)) {
             return EvaluateResult::error("Expected Function to call");
-
         }
+        ptr = std::get<StateFnPtr>(func.value);
     }
 
     return interpreter->call_function(ptr, this->arguments);
