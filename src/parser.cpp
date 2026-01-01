@@ -95,6 +95,8 @@ constexpr bool holds_any(const Token& v) {
 #define match_assign(token_type, identifier) token_type identifier; if(std::holds_alternative<token_type>(peek())) { identifier = std::get<token_type>(peek()); } if(match(token_type))
 #define local_scope() auto base_state = state.is_in_global_scope; state.is_in_global_scope = false; state.local_scope_variables.push_back({})
 #define end_local_scope() state.is_in_global_scope = base_state; state.local_scope_variables.pop_back()
+#define function_scope() local_scope(); auto function_scope_state = state.is_in_function_scope; state.is_in_function_scope = true
+#define end_function_scope() end_local_scope(); state.is_in_function_scope = function_scope_state
 #define define_variable(var) do { if(!state.is_in_global_scope)  { \
     if(std::find(state.local_scope_variables.back().begin(), state.local_scope_variables.back().end(), var) != state.local_scope_variables.back().end()) {\
         error_bail(EOF_TOKEN{}, "Can't redefine variable in local scope");\
@@ -498,7 +500,7 @@ std::variant<Statement, std::true_type> function_define_statement(parse_argument
     return_val.parameters = params;
     debug_log << "got function parameters " << params.size() << std::endl;
     consume(LEFT_BRACE, "Expected '{' to begin function");
-    local_scope();
+    function_scope();
     for(auto& param: params) {
         debug_log << "adding argument " << param << " to local scope" << std::endl;
 
@@ -510,7 +512,7 @@ std::variant<Statement, std::true_type> function_define_statement(parse_argument
     debug_log << "got block" << std::endl;
     return_val.statements = std::move(std::make_shared<BlockStatement>(std::move(std::get<BlockStatement>(block.statement))));
 
-    end_local_scope();
+    end_function_scope();
 
     return return_val;
 }
@@ -634,8 +636,12 @@ std::variant<Statement, std::true_type> if_statement(parse_arguments) {
 
 
 std::variant<Statement, std::true_type> return_statement(parse_arguments) {
+    if(!state.is_in_function_scope) {
+        error_bail(state.tokens[state.index], "Can't return without being in a function");
+    }
     if(!peek_matches(SEMICOLON)) {
         early_bail(expr, expr_statement(basic_callage), Statement);
+
         return ReturnStatement {.return_value = std::get<ExpressionStatement>(expr.statement)};
     }
 

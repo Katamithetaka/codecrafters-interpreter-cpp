@@ -15,7 +15,8 @@ struct ParserState {
     size_t line;
     size_t index;
     const std::vector<Token>& tokens;
-    bool is_in_global_scope;
+    bool is_in_global_scope = true;
+    bool is_in_function_scope = false;
     std::vector<std::vector<std::string>> local_scope_variables;
 };
 std::variant<Expression, std::true_type> parse_expression(const std::vector<Token>& tokens);
