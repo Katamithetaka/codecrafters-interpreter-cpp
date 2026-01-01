@@ -102,12 +102,13 @@ struct Scope {
 struct Class {
     ClassPtr base_class;
     std::string name;
+    StateFnPtr init_func;
     Class(std::string name, ClassPtr base = nullptr): name{name}, base_class{base} {}
 };
 
 struct ClassInstance: public Scope {
-    ClassPtr base_class;
-    ClassInstance(std::shared_ptr<Scope> parent, ClassPtr base): Scope(parent), base_class{base}{}
+    const ClassPtr base_class;
+    ClassInstance(std::shared_ptr<Scope> parent, const ClassPtr base): Scope(parent), base_class{base}{}
 
     virtual bool declare_identifier(std::string&& key, ValueType&& value){return true;}
     virtual bool declare_identifier(const std::string& key, const ValueType& value){return true;}
@@ -283,5 +284,11 @@ struct GlobalScope: public Scope {
 
 struct ClockFunc: public StateFn {
     ClockFunc(std::shared_ptr<Scope> closure): StateFn("clock", {}, closure){}
+    FnResult execute(Interpreter* interpreter) const override;
+};
+
+struct ClassDefaultInitFunc: public StateFn {
+    ClassPtr base;
+    ClassDefaultInitFunc(ClassPtr base, std::shared_ptr<Scope> closure): StateFn("init", {}, closure), base{base} {}
     FnResult execute(Interpreter* interpreter) const override;
 };

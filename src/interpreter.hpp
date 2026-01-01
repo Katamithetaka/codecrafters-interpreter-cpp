@@ -46,7 +46,7 @@ struct Interpreter {
     OptionalRef<ValueType> get_identifier(const std::string& key);
     EvaluateResult call_function(StateFnPtr& fn, const std::vector<Expression>& args);
     OptionalRef<StateFnPtr> resolve_function(const std::string& key, size_t arguments_count);
-
+    EvaluateResult create_class_instance(ClassPtr ptr, const std::vector<Expression>& args);
 
     OptionalRef<ValueType> assign_identifier(const std::string& key, const ValueType& value);
 };

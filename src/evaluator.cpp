@@ -312,24 +312,34 @@ std::vector<std::string> AndExpression::get_identifiers() const {
 }
 
 EvaluateResult FunctionCall::evaluate(Interpreter* interpreter) const {
-    StateFnPtr ptr;
+    std::variant<StateFnPtr, ClassPtr> ptr;
     if (std::holds_alternative<Identifier>(this->expression->expr)) {
-        auto result = interpreter->resolve_function(std::get<Identifier>(this->expression->expr).name, arguments.size());
-        if(result) ptr = result.value();
+        auto result = interpreter->get_identifier(std::get<Identifier>(this->expression->expr).name);
+        if(result && std::holds_alternative<StateFnPtr>(result.value())) ptr = std::get<StateFnPtr>(result.value());
+        else if(result && std::holds_alternative<ClassPtr>(result.value())) ptr = std::get<ClassPtr>(result.value());
         else return  EvaluateResult::error("Expected Function to call (could be invalid number of arguments)");
     }
     else {
-
-
         auto func = this->expression->evaluate(interpreter);
         if(func.is_error()) return func;
-        if(!std::holds_alternative<StateFnPtr>(func.value)) {
+        if(std::holds_alternative<StateFnPtr>(func.value)) {
+            ptr = std::get<StateFnPtr>(func.value);
+
+        }
+        else if(std::holds_alternative<ClassPtr>(func.value)) {
+            ptr  = std::get<ClassPtr>(func.value);
+        }
+        else {
             return EvaluateResult::error("Expected Function to call");
         }
-        ptr = std::get<StateFnPtr>(func.value);
     }
 
-    return interpreter->call_function(ptr, this->arguments);
+    if(std::holds_alternative<ClassPtr>(ptr)) {
+        return interpreter->create_class_instance(std::get<ClassPtr>(ptr), this->arguments);
+    }
+    else {
+        return interpreter->call_function(std::get<StateFnPtr>(ptr), this->arguments);
+    }
 }
 
 std::vector<std::string> FunctionCall::get_identifiers() const {

@@ -46,6 +46,13 @@ OptionalRef<ValueType> Interpreter::get_identifier(const std::string& key) {
     return scope->get_identifier(key);
 }
 
+EvaluateResult Interpreter::create_class_instance(ClassPtr fn, const std::vector<Expression>& arguments) {
+    debug_log << "trying to create class instance to class " << fn->name << " with " << arguments.size() << " args";
+    return call_function(fn->init_func, arguments);
+}
+
+
+
 
 OptionalRef<ValueType> Interpreter::assign_identifier(const std::string& key, const ValueType& v) {
 
@@ -200,6 +207,7 @@ EvaluateResult run(Interpreter* interpreter, const ClassDefineStatement& stateme
     else {
         class_v = std::make_shared<Class>(statement.name);
     }
+    class_v->init_func = std::make_shared<ClassDefaultInitFunc>(class_v, interpreter->scope);
     auto result = interpreter->declare_identifier(class_v->name, class_v);
     if(result.is_error()) return result;
     debug_log << "declared class with name " << class_v->name << std::endl;
@@ -254,6 +262,16 @@ StateFn::FnResult ClockFunc::execute(Interpreter* interpreter) const {
         .is_error = false,
     };
 }
+
+StateFn::FnResult ClassDefaultInitFunc::execute(Interpreter* interpreter) const {
+    ClassInstancePtr instance = std::make_shared<ClassInstance>(interpreter->scope, this->base);
+
+    return FnResult {
+        .return_val = instance,
+        .is_error = false,
+    };
+}
+
 
 StateFn::FnResult StatementFunc::execute(Interpreter* interpreter) const {
     for (auto& statement: statement->statements) {
