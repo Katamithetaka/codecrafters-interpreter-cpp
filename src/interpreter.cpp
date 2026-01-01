@@ -8,11 +8,11 @@
 #include <variant>
 #include <chrono>
 
-#include "undebugger.hpp"
 
-#if 0
+#if 1
 #define debug_log std::cerr
 #else
+#include "undebugger.hpp"
 #define debug_log NULL_DEBUGGER
 #endif
 
@@ -181,6 +181,29 @@ EvaluateResult run(Interpreter* interpreter, const WhileStatement& statement) {
     }
     return EvaluateResult::ok();
 
+}
+
+EvaluateResult run(Interpreter* interpreter, const ClassDefineStatement& statement) {
+    ClassPtr class_v;
+    if(statement.base_name) {
+        auto result = interpreter->get_identifier(statement.base_name.value());
+        if(!result) {
+            return EvaluateResult::error("Expected base class to be a valid identifier");
+        }
+
+        if(!std::holds_alternative<ClassPtr>(result.value())) {
+            return EvaluateResult::error("Expected base class to be a class");
+        }
+
+        class_v = std::make_shared<Class>(statement.name, std::get<ClassPtr>(result.value()));
+    }
+    else {
+        class_v = std::make_shared<Class>(statement.name);
+    }
+    auto result = interpreter->declare_identifier(class_v->name, class_v);
+    if(result.is_error()) return result;
+    debug_log << "declared class with name " << class_v->name << std::endl;
+    return EvaluateResult::ok();
 }
 
 EvaluateResult run(Interpreter* interpreter, const FunctionDefineStatement& statement) {

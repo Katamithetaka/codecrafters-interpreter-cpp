@@ -94,6 +94,16 @@ struct FunctionDefineStatement {
     }
 };
 
+struct ClassDefineStatement {
+    std::string name;
+    std::optional<std::string> base_name;
+    std::shared_ptr<void> class_content; // TODO;
+    std::vector<std::string> get_identifiers() const {
+        if(base_name) return {name, base_name.value()};
+        else return { name };
+    }
+};
+
 struct ReturnStatement {
     std::optional<ExpressionStatement> return_value;
 
@@ -106,7 +116,10 @@ struct ReturnStatement {
 
 
 struct Statement {
-    std::variant<PrintStatement, ExpressionStatement, VariableDeclarationStatement, BlockStatement, ConditionalChainStatement, WhileStatement, FunctionDefineStatement, ReturnStatement> statement;
+    std::variant<
+    PrintStatement, ExpressionStatement, VariableDeclarationStatement,
+    BlockStatement, ConditionalChainStatement, WhileStatement,
+    FunctionDefineStatement, ReturnStatement, ClassDefineStatement> statement;
 
     Statement(){}
 
@@ -142,6 +155,10 @@ struct Statement {
         statement = std::move(v);
     }
 
+    Statement(ClassDefineStatement&& v) {
+        statement = std::move(v);
+    }
+
     std::vector<std::string> get_identifiers() const {
         return std::visit([](const auto& s) {
             return s.get_identifiers();
@@ -164,3 +181,4 @@ std::ostream& operator<<(std::ostream& os, const Statement& statement);
 std::ostream& operator<<(std::ostream& os, const ConditionalStatement& statement);
 std::ostream& operator<<(std::ostream& os, const ConditionalChainStatement& statement);
 std::ostream& operator<<(std::ostream& os, const ReturnStatement& statement);
+std::ostream& operator<<(std::ostream& os, const ClassDefineStatement& statement);

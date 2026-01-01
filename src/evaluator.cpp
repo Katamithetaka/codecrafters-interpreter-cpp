@@ -228,6 +228,12 @@ std::ostream& operator<<(std::ostream& os, const EvaluateResult& ev) {
     if(std::holds_alternative<StateFnPtr>(ev.value)) {
         return os << "<fn " << std::get<StateFnPtr>(ev.value)->name << ">";
     }
+    if(std::holds_alternative<ClassPtr>(ev.value)) {
+        return os << "" << std::get<ClassPtr>(ev.value)->name << "";
+    }
+    if(std::holds_alternative<ClassInstancePtr>(ev.value)) {
+        return os << "" << std::get<ClassInstancePtr>(ev.value)->base_class->name << " instance";
+    }
 
     return os;
 }

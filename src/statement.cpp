@@ -79,6 +79,13 @@ std::ostream& operator<<(std::ostream& os, const FunctionDefineStatement& block)
     return os;
 }
 
+std::ostream& operator<<(std::ostream& os, const ClassDefineStatement& block) {
+    os << "class " << block.name;
+    if(block.base_name.has_value()) os << " < " << block.base_name.value();
+   os << "{}"; // TODO;
+    return os;
+}
+
 
 std::ostream& operator<<(std::ostream& os, const Statement& statement) {
     std::visit([&os](const auto& v) {

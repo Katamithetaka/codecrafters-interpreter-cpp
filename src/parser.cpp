@@ -10,7 +10,6 @@
 #include <variant>
 #include <iostream>
 #include <optional>
-#include "undebugger.hpp"
 
 template<class... Ts>
 struct overloads : Ts... { using Ts::operator()...; };
@@ -61,6 +60,7 @@ if(match(LESS_EQUAL)) x = OpType::LESS_EQUAL;\
 #if 1
 #define debug_log std::cerr
 #else
+#include "undebugger.hpp"
 #define debug_log NULL_DEBUGGER
 #endif
 
@@ -651,6 +651,23 @@ std::variant<Statement, std::true_type> return_statement(parse_arguments) {
     };
 }
 
+std::variant<Statement, std::true_type> class_define_statement(parse_arguments) {
+    ClassDefineStatement return_val;
+    early_bail(arg, identifier(basic_callage), Identifier);
+    return_val.name = arg.name;
+    debug_log << "defining class " << arg.name << std::endl;
+
+    if(match(LESS)) {
+        early_bail(arg, identifier(basic_callage), Identifier);
+        return_val.base_name = arg.name;
+        debug_log << "defining class " << return_val.name << "inheriting " << arg.name << std::endl;
+    }
+
+    consume(LEFT_BRACE, "Expected '{' to start class definition");
+    consume(RIGHT_BRACE, "Expected '}' to start class definition");
+    return return_val;
+}
+
 std::variant<Statement, std::true_type> statement(parse_arguments) {
 
     if(match(PRINT)) {
@@ -676,6 +693,9 @@ std::variant<Statement, std::true_type> statement(parse_arguments) {
     }
     if(match(RETURN)) {
         return return_statement(basic_callage);
+    }
+    if(match(CLASS)) {
+        return class_define_statement(basic_callage);
     }
 
 
@@ -777,6 +797,12 @@ std::ostream& operator<<(std::ostream& os, const Literal& literal) {
             // // my guess is it's not resolving the identifier properly
             // // // which is counterintuitive
             os << "<fn " << fn->name << ">";
+        },
+        [&](const ClassPtr& obj) {
+            os << obj->name;
+        },
+        [&](const ClassInstancePtr& obj) {
+            os << obj->base_class->name << " instance";
         }
     }, literal.value);
     return os;

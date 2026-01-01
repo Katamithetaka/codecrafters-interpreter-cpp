@@ -12,11 +12,15 @@
 
 struct Scope;
 struct StateFn;
+struct Class;
+struct ClassInstance;
 struct Interpreter;
 struct Statement;
 
 using StateFnPtr = std::shared_ptr<StateFn>;
-using ValueType = std::variant<std::string, double, bool, std::nullptr_t, StateFnPtr>;
+using ClassPtr = std::shared_ptr<Class>;
+using ClassInstancePtr = std::shared_ptr<ClassInstance>;
+using ValueType = std::variant<std::string, double, bool, std::nullptr_t, StateFnPtr, ClassPtr, ClassInstancePtr>;
 
 template<typename T>
 struct OptionalRef {
@@ -93,6 +97,20 @@ struct Scope {
 
     virtual bool declare_identifier(std::string&& key, ValueType&& value) = 0;
     virtual bool declare_identifier(const std::string& key, const ValueType& value) = 0;
+};
+
+struct Class {
+    ClassPtr base_class;
+    std::string name;
+    Class(std::string name, ClassPtr base = nullptr): name{name}, base_class{base} {}
+};
+
+struct ClassInstance: public Scope {
+    ClassPtr base_class;
+    ClassInstance(std::shared_ptr<Scope> parent, ClassPtr base): Scope(parent), base_class{base}{}
+
+    virtual bool declare_identifier(std::string&& key, ValueType&& value){return true;}
+    virtual bool declare_identifier(const std::string& key, const ValueType& value){return true;}
 };
 
 
