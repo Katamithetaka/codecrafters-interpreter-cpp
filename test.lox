@@ -1,26 +1,11 @@
-fun returnArg(arg) {
-  print "hereT6";
-  print arg;
-  arg(arg);
-  return arg;
+var variable = "global";
+{
+  fun f() {
+    print variable;
+  }
+  f(); // this should print "global"
+  // This variable declaration shouldn't affect
+  // the usage in `f` above.
+  var variable = "local";
+  f(); // this should still print "global"
 }
-
-print "here";
-fun returnFunCallWithArg(func, arg) {
-  print func;
-  print arg;
-  print "here4";
-
-  return returnArg(func)(arg);
-}
-
-print "here2";
-
-fun printArg(arg) {
-  print "here5";
-  print arg;
-}
-
-print "here3";
-
-returnFunCallWithArg(printArg, "foo");
