@@ -1,11 +1,5 @@
-var variable = "global";
-{
-  fun f() {
-    print variable;
-  }
-  f(); // this should print "global"
-  // This variable declaration shouldn't affect
-  // the usage in `f` above.
-  var variable = "local";
-  f(); // this should still print "global"
-}
+ fun foo(a) {
+   // Attempting to declare a variable with same
+   // name as parameter
+   var a; // expect compile error
+ }

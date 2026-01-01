@@ -58,7 +58,7 @@ if(match(GREATER_EQUAL)) x = OpType::GREATER_EQUAL;\
 if(match(LESS_EQUAL)) x = OpType::LESS_EQUAL;\
 
 
-#if 0
+#if 1
 #define debug_log std::cerr
 #else
 #define debug_log NULL_DEBUGGER
@@ -93,8 +93,14 @@ constexpr bool holds_any(const Token& v) {
 #define peek_matches(...) (holds_any<__VA_ARGS__>(peek()))
 #define match(...) ((holds_any<__VA_ARGS__>(peek())) && advance())
 #define match_assign(token_type, identifier) token_type identifier; if(std::holds_alternative<token_type>(peek())) { identifier = std::get<token_type>(peek()); } if(match(token_type))
-#define local_scope() auto base_state = state.is_in_global_scope; state.is_in_global_scope = false;
-#define end_local_scope() state.is_in_global_scope = base_state;
+#define local_scope() auto base_state = state.is_in_global_scope; state.is_in_global_scope = false; state.local_scope_variables.push_back({})
+#define end_local_scope() state.is_in_global_scope = base_state; state.local_scope_variables.pop_back()
+#define define_variable(var) do { if(!state.is_in_global_scope)  { \
+    if(std::find(state.local_scope_variables.back().begin(), state.local_scope_variables.back().end(), var) != state.local_scope_variables.back().end()) {\
+        error_bail(EOF_TOKEN{}, "Can't redefine variable in local scope");\
+    }\
+    state.local_scope_variables.back().push_back(var);\
+}} while(false)
 
 const Token& peek_next(parse_arguments) {
     while(std::holds_alternative<NEW_LINE>(state.tokens[state.index])) { advance(); ++state.line; }
@@ -121,7 +127,7 @@ std::variant<Expression, std::true_type> comparison(parse_arguments);
 std::variant<Expression, std::true_type> equality(parse_arguments);
 std::variant<Expression, std::true_type> assignment(parse_arguments);
 std::variant<Statement, std::true_type> statement(parse_arguments);
-
+std::variant<Statement, std::true_type> prescopped_block(parse_arguments);
 std::variant<Expression, std::true_type> and_expr(parse_arguments);
 std::variant<Expression, std::true_type> or_expr(parse_arguments);
 
@@ -369,6 +375,9 @@ std::variant<Statement, std::true_type> expr_statement(parse_arguments) {
 std::variant<Statement, std::true_type> variable_declare_statement(parse_arguments) {
     early_bail(ident, identifier(basic_callage), Identifier);
 
+    debug_log << " parsing variable " << ident.name << " ( current_scope " << state.local_scope_variables.size() << "is in global state: " << state.is_in_global_scope  << " )" << std::endl;
+    define_variable(ident.name);
+
     if(match(EQUAL)) {
         early_bail(expr, expression(basic_callage), Expression);
         consume(SEMICOLON, "Expect ';' after expression.");
@@ -380,6 +389,7 @@ std::variant<Statement, std::true_type> variable_declare_statement(parse_argumen
                 error(EOF_TOKEN{}, "Error: Variable declaration can't be done with an expression that uses the same identifier in a local scope, because that'd *probably* be a mistake.", state.line);
                 return std::true_type{};
             }
+
         }
 
         return VariableDeclarationStatement{
@@ -400,6 +410,22 @@ std::variant<Statement, std::true_type> variable_declare_statement(parse_argumen
     }
 
 }
+
+
+
+std::variant<Statement, std::true_type> prescopped_block(parse_arguments) {
+    BlockStatement block{};
+
+    while(!match(RIGHT_BRACE)) {
+        auto result = statement(basic_callage);
+        if(std::holds_alternative<std::true_type>(result)) return std::true_type{};
+        block.statements.push_back(std::move(std::get<Statement>(result)));
+    }
+
+    return block;
+}
+
+
 
 std::variant<Statement, std::true_type> block(parse_arguments) {
     local_scope();
@@ -426,7 +452,7 @@ std::variant<Statement, std::true_type> condition_block(parse_arguments) {
 
 
     auto res = statement(basic_callage);
-    end_local_scope()
+    end_local_scope();
     return res;
 }
 
@@ -472,9 +498,19 @@ std::variant<Statement, std::true_type> function_define_statement(parse_argument
     return_val.parameters = params;
     debug_log << "got function parameters " << params.size() << std::endl;
     consume(LEFT_BRACE, "Expected '{' to begin function");
-    early_bail(block_1, block(basic_callage), Statement);
+    local_scope();
+    for(auto& param: params) {
+        debug_log << "adding argument " << param << " to local scope" << std::endl;
+
+
+        define_variable(param);
+    }
+    early_bail(block, prescopped_block(basic_callage), Statement);
+
     debug_log << "got block" << std::endl;
-    return_val.statements = std::make_shared<BlockStatement>(std::get<BlockStatement>(block_1.statement));
+    return_val.statements = std::move(std::make_shared<BlockStatement>(std::move(std::get<BlockStatement>(block.statement))));
+
+    end_local_scope();
 
     return return_val;
 }
