@@ -3,14 +3,17 @@
 #include "statement.hpp"
 #include "value.hpp"
 #include <iostream>
+#include <ostream>
 #include <memory>
 #include <variant>
 #include <chrono>
 
-#if 1
+#include "undebugger.hpp"
+
+#if 0
 #define debug_log std::cerr
 #else
-#define debug_log std::stringstream ss ## __LINE__; ss ## __LINE__
+#define debug_log NULL_DEBUGGER
 #endif
 
 EvaluateResult Interpreter::declare_identifier(std::string&& key, ValueType&& value) {
@@ -66,9 +69,26 @@ EvaluateResult run(Interpreter* interpreter, const ExpressionStatement& statemen
 
 EvaluateResult run(Interpreter* interpreter, const PrintStatement& statement) {
     auto result = statement.expr.evaluate(interpreter);
-    if(result.is_error()) return result;
+    if(result.is_error()) { debug_log << "error evaluating lmao"; return result; }
     std::cout << result << std::endl;
     return EvaluateResult::ok();
+}
+
+EvaluateResult run(Interpreter* interpreter, const ReturnStatement& statement) {
+    if(statement.return_value) {
+        auto result = statement.return_value.value().expr.evaluate(interpreter);
+        if(result.is_error()) { debug_log << "error evaluating lmao"; return result; }
+        debug_log << "Return value ! " << result << std::endl;
+        return EvaluateResult {
+            .value = result.value,
+            .state = EvaluateResultState::Return,
+        };
+    }
+
+    return EvaluateResult {
+        .value = nullptr,
+        .state = EvaluateResultState::Return,
+    };
 }
 
 EvaluateResult run(Interpreter* interpreter, const VariableDeclarationStatement& statement) {
@@ -87,7 +107,7 @@ EvaluateResult run(Interpreter* interpreter, const BlockStatement& statement) {
 
     for(auto& v : statement.statements) {
         auto result = run(interpreter, v);
-        if (result.is_error()) {
+        if (result.is_error() || result.is_break() || result.is_continue() || result.is_return()) {
             return result;
         }
     }
@@ -139,10 +159,21 @@ EvaluateResult run(Interpreter* interpreter, const ConditionalChainStatement& st
 EvaluateResult run(Interpreter* interpreter, const WhileStatement& statement) {
     while(true) {
         auto expr = statement.expression.evaluate(interpreter).apply(UnaryOp::BANG);
-        if(expr.is_error()) return expr;
+
+
         if(!std::holds_alternative<bool>(expr.value)) return EvaluateResult::error("Expected BANG operator to return a boolean. (impl error)");
         if(std::get<bool>(expr.value)) break;
-        run(interpreter, *statement.statement);
+
+        auto value = run(interpreter, *statement.statement);
+
+        if(value.is_error()) return value;
+        if(value.is_return()) {
+            debug_log << "Return value while ! " << value << std::endl;
+            return value;
+        }
+        if(value.is_break()) { break; }
+        if(value.is_continue()) { continue; }
+
     }
     return EvaluateResult::ok();
 
@@ -179,10 +210,12 @@ EvaluateResult Interpreter::call_function(StateFnPtr& fn, const std::vector<Expr
 
     if(!push_fn_scope(*fn, arguments).is_ok()) return EvaluateResult::error("Couldn't initialize function.");
     auto result = fn->execute(this);
+    debug_log << "Return value ! " << result.return_val.has_value() << std::endl;
+
     pop_scope();
 
     if(result.is_error) { return EvaluateResult::error("Failed to run function."); }
-    return EvaluateResult::ok(result.return_val);
+    return EvaluateResult::return_value(std::move(result));
 }
 
 StateFn::FnResult ClockFunc::execute(Interpreter* interpreter) const {
@@ -197,10 +230,15 @@ StateFn::FnResult ClockFunc::execute(Interpreter* interpreter) const {
 StateFn::FnResult StatementFunc::execute(Interpreter* interpreter) const {
     for (auto& statement: statement->statements) {
         auto result = run(interpreter, statement);
-        if(result.is_return()) return FnResult {
-            .return_val = result.value,
-            .is_error = false
-        };
+
+        if(result.is_return()) {
+            debug_log << "Return value 1! " << result << std::endl;
+
+            return FnResult {
+                .return_val = result.value,
+                .is_error = false
+            };
+        }
         if(result.is_error()) return FnResult {
             .return_val = std::nullopt,
             .is_error = true,

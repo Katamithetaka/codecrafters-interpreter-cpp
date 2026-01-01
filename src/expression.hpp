@@ -40,6 +40,8 @@ struct EvaluateResult {
     ValueType value;
     EvaluateResultState state = EvaluateResultState::Ok;
 
+
+
     EvaluateResult apply(OpType op, EvaluateResult& right);
     EvaluateResult apply(UnaryOp op);
 
@@ -67,6 +69,13 @@ struct EvaluateResult {
         return EvaluateResult {
             .value = nullptr,
             .state = EvaluateResultState::Error,
+        };
+    }
+
+    static EvaluateResult return_value(StateFn::FnResult&& result) {
+        return EvaluateResult {
+            .value = result.return_val.value_or(nullptr),
+            .state = EvaluateResultState::Return,
         };
     }
 };

@@ -6,6 +6,7 @@
 #include "statement.hpp"
 #include "memory"
 
+
 struct Interpreter {
     Interpreter() {
 
@@ -19,13 +20,19 @@ struct Interpreter {
     void push_scope();
 
     EvaluateResult push_fn_scope(StateFn& function, const std::vector<Expression>& arguments) {
-        scope = std::make_shared<FunctionScope>(function, function.closure, std::move(scope));
+        std::vector<std::pair<std::string, ValueType>> values;
         for(size_t i = 0; i < arguments.size(); ++i) {
             auto& fun_param = function.parameters[i];
             auto argument = arguments[i].evaluate(this);
             if(argument.is_error()) return argument;
-            scope->declare_identifier(fun_param, argument.value);
+            values.push_back(std::make_pair(fun_param, std::move(argument.value)));
         }
+
+        scope = std::make_shared<FunctionScope>(function, function.closure, std::move(scope));
+        for(auto pair: values) {
+            scope->declare_identifier(pair.first, pair.second);
+        }
+
 
         return EvaluateResult::ok();
     }

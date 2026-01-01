@@ -1,2 +1,7 @@
-fun baz() {}
-print baz;
+ fun fib(n) {
+   while(!false) return 55;
+ }
+
+ var start = clock();
+ print fib(10) == 55;
+ print (clock() - start) < 5; // 5 seconds

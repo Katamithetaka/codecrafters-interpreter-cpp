@@ -48,14 +48,16 @@ struct FunctionDefineStatement {
     std::optional<std::string> name;
     std::vector<std::string> parameters;
     std::shared_ptr<BlockStatement> statements;
+};
 
-
+struct ReturnStatement {
+    std::optional<ExpressionStatement> return_value;
 };
 
 
 
 struct Statement {
-    std::variant<PrintStatement, ExpressionStatement, VariableDeclarationStatement, BlockStatement, ConditionalChainStatement, WhileStatement, FunctionDefineStatement> statement;
+    std::variant<PrintStatement, ExpressionStatement, VariableDeclarationStatement, BlockStatement, ConditionalChainStatement, WhileStatement, FunctionDefineStatement, ReturnStatement> statement;
 
     Statement(){}
 
@@ -87,7 +89,9 @@ struct Statement {
         statement = std::move(v);
     }
 
-
+    Statement(ReturnStatement&& v) {
+        statement = std::move(v);
+    }
 };
 
 struct StatementFunc: public StateFn {
@@ -104,3 +108,4 @@ std::ostream& operator<<(std::ostream& os, const VariableDeclarationStatement& s
 std::ostream& operator<<(std::ostream& os, const Statement& statement);
 std::ostream& operator<<(std::ostream& os, const ConditionalStatement& statement);
 std::ostream& operator<<(std::ostream& os, const ConditionalChainStatement& statement);
+std::ostream& operator<<(std::ostream& os, const ReturnStatement& statement);

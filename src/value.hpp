@@ -1,4 +1,5 @@
 #pragma once
+#include <concepts>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -6,12 +7,16 @@
 #include <optional>
 #include <variant>
 #include <memory>
+#include <iostream>
 
 struct Scope;
 struct StateFn;
 struct Interpreter;
 struct Statement;
-
+// unique ptr surprisingly does have that but not shared_ptr i don't think
+// wait. you just said nullptr and i just
+// wait if it was nullptr it'd print nil.
+//
 using StateFnPtr = std::shared_ptr<StateFn>;
 using ValueType = std::variant<std::string, double, bool, std::nullptr_t, StateFnPtr>;
 
@@ -84,14 +89,31 @@ struct OptionalRef {
         ref = nullptr;
     }
 
-    constexpr bool has_value() const noexcept { return ref != nullptr; }
-    constexpr const T& value() const noexcept { return *ref; }
-    constexpr T& value() { return *ref; }
-    constexpr operator bool() const noexcept { return has_value(); }
+    [[nodiscard]] constexpr bool has_value() const noexcept { return ref != nullptr; }
+    [[nodiscard]] constexpr const T& value() const noexcept { return *ref; }
+    [[nodiscard]] constexpr T& value() { return *ref; }
+    [[nodiscard]] constexpr operator bool() const noexcept { return has_value(); }
+
+
 
     T* ref;
 };
 
+template<typename T>
+concept ostream_compatible = requires (std::ostream& os, const T& t) {
+    { os << t } -> std::convertible_to<std::ostream&>;
+};
+
+
+template<ostream_compatible T>
+std::ostream& operator<<(std::ostream& os, const OptionalRef<T>& v) {
+    if(v.has_value()) {
+        return os << v.value();
+    }
+    else {
+        return os << "nil";
+    }
+}
 
 struct Scope {
     std::shared_ptr<Scope> parent;

@@ -10,6 +10,14 @@ std::ostream& operator<<(std::ostream& os, const PrintStatement& statement) {
     return os << "print " << statement.expr;
 }
 
+std::ostream& operator<<(std::ostream& os, const ReturnStatement& statement) {
+    os << "return ";
+    if(statement.return_value) {
+        os << statement.return_value.value();
+    }
+    return os << ";";
+}
+
 std::ostream& operator<<(std::ostream& os, const VariableDeclarationStatement& statement) {
     return os << "var " << statement.identifier.name << " = " << statement.value;
 }
@@ -50,7 +58,7 @@ std::ostream& operator<<(std::ostream& os, const ConditionalChainStatement& bloc
 }
 
 std::ostream& operator<<(std::ostream& os, const WhileStatement& block) {
-    return os << "while (" << block.expression << ") " << block.statement;
+    return os << "while (" << block.expression << ") " << *block.statement;
 }
 
 std::ostream& operator<<(std::ostream& os, const FunctionDefineStatement& block) {
@@ -67,7 +75,7 @@ std::ostream& operator<<(std::ostream& os, const FunctionDefineStatement& block)
        }
    }
 
-   os << ") " << block;
+   os << ") " << *block.statements;
     return os;
 }
 

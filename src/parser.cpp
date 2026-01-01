@@ -10,7 +10,7 @@
 #include <variant>
 #include <iostream>
 #include <optional>
-
+#include "undebugger.hpp"
 
 template<class... Ts>
 struct overloads : Ts... { using Ts::operator()...; };
@@ -58,11 +58,12 @@ if(match(GREATER_EQUAL)) x = OpType::GREATER_EQUAL;\
 if(match(LESS_EQUAL)) x = OpType::LESS_EQUAL;\
 
 
-#if 1
+#if 0
 #define debug_log std::cerr
 #else
-#define debug_log std::stringstream ss ## __LINE__; ss ## __LINE__
+#define debug_log NULL_DEBUGGER
 #endif
+
 #define error_bail(token, message) error(token, message, line); return std::true_type{};
 
 #define peek() peek_next(tokens, index, line)
@@ -563,6 +564,18 @@ std::variant<Statement, std::true_type> if_statement(const std::vector<Token>& t
 }
 
 
+std::variant<Statement, std::true_type> return_statement(const std::vector<Token>& tokens, size_t& index, size_t& line) {
+    if(!peek_matches(SEMICOLON)) {
+        early_bail(expr, expr_statement(tokens, index, line), Statement);
+        return ReturnStatement {.return_value = std::get<ExpressionStatement>(expr.statement)};
+    }
+
+    consume(SEMICOLON, "Expect ';' after expression.");
+    return ReturnStatement {
+        .return_value = std::nullopt
+    };
+}
+
 std::variant<Statement, std::true_type> statement(const std::vector<Token>& tokens, size_t& index, size_t& line) {
     if(index >= tokens.size() || std::holds_alternative<EOF_TOKEN>(tokens[index])) {
         error_bail(EOF_TOKEN{}, "Expected statement");
@@ -589,6 +602,9 @@ std::variant<Statement, std::true_type> statement(const std::vector<Token>& toke
     }
     if(match(FUN)) {
         return function_define_statement(tokens, index, line);
+    }
+    if(match(RETURN)) {
+        return return_statement(tokens, index, line);
     }
 
 
@@ -682,6 +698,9 @@ std::ostream& operator<<(std::ostream& os, const Literal& literal) {
             os << std::boolalpha << v;
         },
         [&](const StateFnPtr& fn) {
+            // this beautiful code is supposed to be printing this stupid function and it's not WORKING.
+            // // my guess is it's not resolving the identifier properly
+            // // // which is counterintuitive
             os << "<fn " << fn->name << ">";
         }
     }, literal.value);
