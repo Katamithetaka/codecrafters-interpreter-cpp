@@ -87,3 +87,27 @@ std::ostream& operator<<(std::ostream& os, const Statement& statement) {
 
     return os;
 }
+
+std::vector<std::string> get_all_identifiers(const std::vector<Statement>& statements) {
+    std::vector<std::string> return_val;
+    for(auto& statement: statements) {
+        auto v = statement.get_identifiers();
+        return_val.insert(return_val.end(), v.begin(), v.end());
+    }
+
+    return return_val;
+}
+
+std::vector<std::string> get_all_identifiers(const std::vector<ConditionalStatement>& statements) {
+    std::vector<std::string> return_val;
+    for(auto& statement: statements) {
+        auto v = statement.get_identifiers();
+        return_val.insert(return_val.end(), v.begin(), v.end());
+    }
+
+    return return_val;
+}
+
+std::vector<std::string> get_all_identifiers(const std::shared_ptr<Statement>& statements) {
+    return statements->get_identifiers();
+}

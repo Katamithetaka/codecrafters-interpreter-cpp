@@ -48,6 +48,7 @@ OptionalRef<ValueType> Interpreter::get_identifier(const std::string& key) {
 
 
 OptionalRef<ValueType> Interpreter::assign_identifier(const std::string& key, const ValueType& v) {
+
     if(auto value = scope->get_identifier(key)) {
 
         return value.value() = std::move(v);
@@ -92,6 +93,9 @@ EvaluateResult run(Interpreter* interpreter, const ReturnStatement& statement) {
 }
 
 EvaluateResult run(Interpreter* interpreter, const VariableDeclarationStatement& statement) {
+
+
+
     auto result = statement.value.evaluate(interpreter);
     if(result.is_error()) return result;
 

@@ -50,6 +50,8 @@ struct Scope {
     std::shared_ptr<Scope> parent;
     std::unordered_map<std::string, ValueType> identifiers;
     virtual bool is_fn_scope()  { return false; }
+    virtual bool is_global_scope()  { return false; }
+
 
     Scope() = default;
     Scope(std::shared_ptr<Scope> parent): parent{parent}{
@@ -245,6 +247,7 @@ struct GlobalScope: public Scope {
 
     GlobalScope(): Scope(nullptr){};
 
+    virtual bool is_global_scope()  { return true; }
 
     bool declare_identifier(std::string&& key, ValueType&& value) {
         this->identifiers.insert_or_assign(key, value);

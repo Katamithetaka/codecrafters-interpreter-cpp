@@ -16,9 +16,27 @@ EvaluateResult BinaryExpression::evaluate(Interpreter* _) const {
     return l.apply(op, r);
 }
 
+
+std::vector<std::string> BinaryExpression::get_identifiers() const {
+    std::vector<std::string> return_val;
+
+    auto l = left->get_identifiers();
+    auto r = right->get_identifiers();
+
+    return_val.insert(return_val.end(), l.begin(), l.end());
+    return_val.insert(return_val.end(), r.begin(), r.end());
+
+    return return_val;
+}
+
+
 EvaluateResult UnaryExpression::evaluate(Interpreter* _) const {
     auto r = expression->evaluate(_);
     return r.apply(op);
+}
+
+std::vector<std::string> UnaryExpression::get_identifiers() const {
+    return expression->get_identifiers();
 }
 
 EvaluateResult Literal::evaluate(Interpreter* _) const {
@@ -28,8 +46,16 @@ EvaluateResult Literal::evaluate(Interpreter* _) const {
     };
 }
 
+std::vector<std::string> Literal::get_identifiers() const {
+    return {};
+}
+
 EvaluateResult Grouping::evaluate(Interpreter* _) const {
     return expression->evaluate(_);
+}
+
+std::vector<std::string> Grouping::get_identifiers() const {
+    return expression->get_identifiers();
 }
 
 EvaluateResult EvaluateResult::apply(UnaryOp op) {
@@ -220,6 +246,10 @@ EvaluateResult Identifier::evaluate(Interpreter* interpreter) const {
     }
 }
 
+std::vector<std::string> Identifier::get_identifiers() const {
+    return {name};
+}
+
 EvaluateResult AssignmentExpression::evaluate(Interpreter* interpreter) const {
     if(interpreter) {
         auto right = this->right->evaluate(interpreter);
@@ -235,6 +265,13 @@ EvaluateResult AssignmentExpression::evaluate(Interpreter* interpreter) const {
         return EvaluateResult::error("Tried to assign to identifier without a interpreter instance.");
     }
 }
+std::vector<std::string> AssignmentExpression::get_identifiers() const {
+    std::vector<std::string> v = left->get_identifiers();
+    auto l = left->get_identifiers();
+    v.insert(v.end(), l.begin(), l.end());
+    return v;
+}
+
 
 EvaluateResult OrExpression::evaluate(Interpreter* interpreter) const {
     auto left = this->left->evaluate(interpreter);
@@ -245,6 +282,13 @@ EvaluateResult OrExpression::evaluate(Interpreter* interpreter) const {
     else { return right->evaluate(interpreter); }
 }
 
+std::vector<std::string> OrExpression::get_identifiers() const {
+    std::vector<std::string> v = left->get_identifiers();
+    auto l = left->get_identifiers();
+    v.insert(v.end(), l.begin(), l.end());
+    return v;
+}
+
 EvaluateResult AndExpression::evaluate(Interpreter* interpreter) const {
     auto left = this->left->evaluate(interpreter);
     if(left.is_error()) return left;
@@ -252,6 +296,13 @@ EvaluateResult AndExpression::evaluate(Interpreter* interpreter) const {
     if(left_truthy.is_error() || !std::holds_alternative<bool>(left_truthy.value)) return left_truthy;
     if(std::get<bool>(left_truthy.value)) { return left; }
     else { return right->evaluate(interpreter); }
+}
+
+std::vector<std::string> AndExpression::get_identifiers() const {
+    std::vector<std::string> v = left->get_identifiers();
+    auto l = left->get_identifiers();
+    v.insert(v.end(), l.begin(), l.end());
+    return v;
 }
 
 EvaluateResult FunctionCall::evaluate(Interpreter* interpreter) const {
@@ -273,4 +324,15 @@ EvaluateResult FunctionCall::evaluate(Interpreter* interpreter) const {
     }
 
     return interpreter->call_function(ptr, this->arguments);
+}
+
+std::vector<std::string> FunctionCall::get_identifiers() const {
+    std::vector<std::string> v = this->expression->get_identifiers();
+
+    for(auto& left: this->arguments) {
+        auto l = left.get_identifiers();
+        v.insert(v.end(), l.begin(), l.end());
+    }
+
+    return v;
 }

@@ -60,7 +60,7 @@ int main(int argc, char *argv[]) {
 
         Parser parser;
         size_t index = 0, line = 0;
-        auto parse_error = expression(scanner.tokens, index, line);
+        auto parse_error = parse_expression(scanner.tokens);
 
         if(std::holds_alternative<std::true_type>(parse_error)) {
             for(auto& token: scanner.tokens) {
@@ -89,7 +89,7 @@ int main(int argc, char *argv[]) {
 
         size_t index = 0, line = 0;
 
-        auto parse_error = expression(scanner.tokens, index, line);
+        auto parse_error = parse_expression(scanner.tokens);
         if(std::holds_alternative<std::true_type>(parse_error)) {
             for(auto& token: scanner.tokens) {
                 std::cerr << token << std::endl;
@@ -124,8 +124,6 @@ int main(int argc, char *argv[]) {
         if(parse_error) {
             return PARSING_ERROR;
         }
-
-
 
         Interpreter interpreter;
         bool run_error = run(interpreter, std::move(parser.expr));

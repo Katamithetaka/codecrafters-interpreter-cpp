@@ -11,6 +11,12 @@ struct Parser {
     std::vector<Statement> expr;
 };
 
-std::variant<Expression, std::true_type> expression(const std::vector<Token>& tokens, size_t& index, size_t& line);
+struct ParserState {
+    size_t line;
+    size_t index;
+    const std::vector<Token>& tokens;
+    bool is_in_global_scope;
+};
+std::variant<Expression, std::true_type> parse_expression(const std::vector<Token>& tokens);
 bool parse(Parser& parser, const std::vector<Token>& tokens);
 void dump_parser(const Parser& parser);

@@ -89,6 +89,7 @@ struct AssignmentExpression {
     std::shared_ptr<Expression> right;
 
     EvaluateResult evaluate(Interpreter* interpreter) const;
+    std::vector<std::string> get_identifiers() const;
 };
 
 struct OrExpression {
@@ -96,6 +97,7 @@ struct OrExpression {
     std::shared_ptr<Expression> right;
 
     EvaluateResult evaluate(Interpreter* interpreter) const;
+    std::vector<std::string> get_identifiers() const;
 };
 
 struct AndExpression {
@@ -103,6 +105,7 @@ struct AndExpression {
     std::shared_ptr<Expression> right;
 
     EvaluateResult evaluate(Interpreter* interpreter) const;
+    std::vector<std::string> get_identifiers() const;
 };
 
 struct LogicalExpression {
@@ -110,6 +113,10 @@ struct LogicalExpression {
 
     EvaluateResult evaluate(Interpreter* interpreter) const {
         return std::visit([=](const auto& exp ) { return exp.evaluate(interpreter); }, expr);
+    }
+
+    std::vector<std::string> get_identifiers() const {
+        return std::visit([=](const auto& exp ) { return exp.get_identifiers(); }, expr);
     }
 };
 
@@ -120,6 +127,7 @@ struct BinaryExpression {
     OpType op;
 
     EvaluateResult evaluate(Interpreter* interpreter) const;
+    std::vector<std::string> get_identifiers() const;
 };
 
 struct FunctionCall {
@@ -127,29 +135,36 @@ struct FunctionCall {
     std::vector<Expression> arguments;
 
     EvaluateResult evaluate(Interpreter*) const;
+    std::vector<std::string> get_identifiers() const;
 };
 
 struct UnaryExpression {
     UnaryOp op;
     std::shared_ptr<Expression> expression;
     EvaluateResult evaluate(Interpreter*) const;
+    std::vector<std::string> get_identifiers() const;
 };
 
 struct Grouping {
     std::shared_ptr<Expression> expression;
     EvaluateResult evaluate(Interpreter*) const;
+    std::vector<std::string> get_identifiers() const;
 };
 
 struct Literal {
     ValueType value;
 
     EvaluateResult evaluate(Interpreter*) const;
+
+    std::vector<std::string> get_identifiers() const;
 };
 
 struct Identifier {
     std::string name;
 
     EvaluateResult evaluate(Interpreter*) const;
+
+    std::vector<std::string> get_identifiers() const;
 };
 
 struct Expression {
@@ -197,6 +212,12 @@ struct Expression {
     EvaluateResult evaluate(Interpreter* i) const {
         return std::visit([i](const auto& ev) {
             return ev.evaluate(i);
+        }, expr);
+    }
+
+    std::vector<std::string> get_identifiers() const {
+        return std::visit([](const auto& ev) {
+            return ev.get_identifiers();
         }, expr);
     }
 };
