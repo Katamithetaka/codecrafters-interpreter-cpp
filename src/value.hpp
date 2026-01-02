@@ -104,7 +104,7 @@ struct Class {
     std::unordered_map<std::string, std::shared_ptr<StateFn>> methods;
 
     bool has_method(const std::string& name) const {
-        return methods.contains(name);
+        return methods.contains(name) || (base_class && base_class->has_method(name));
     }
 
     Class(){}
