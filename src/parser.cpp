@@ -94,16 +94,16 @@ constexpr bool holds_any(const Token& v) {
 #define peek_matches(...) (holds_any<__VA_ARGS__>(peek()))
 #define match(...) ((holds_any<__VA_ARGS__>(peek())) && advance())
 #define match_assign(token_type, identifier) token_type identifier; if(std::holds_alternative<token_type>(peek())) { identifier = std::get<token_type>(peek()); } if(match(token_type))
-#define local_scope() auto base_state = state.is_in_global_scope; state.is_in_global_scope = false; state.local_scope_variables.push_back({})
-#define end_local_scope() state.is_in_global_scope = base_state; state.local_scope_variables.pop_back()
-#define function_scope() local_scope(); auto function_scope_state = state.is_in_function_scope; state.is_in_function_scope = true
-#define class_scope(); local_scope();  bool  derived_class_scope_state = state.is_in_derived_class_scope; auto class_scope_state = state.is_in_class_scope; state.is_in_class_scope = true
-#define derived_class_scope(); class_scope(); derived_class_scope_state = state.is_in_derived_class_scope; state.is_in_derived_class_scope = true
+#define local_scope() state.local_scope_variables.push_back({})
+#define end_local_scope() state.local_scope_variables.pop_back()
+
+#define class_scope() state.scope_state = ScopeState::Class; local_scope()
+#define derived_class_scope() state.scope_state = ScopeState::DerivedClass; local_scope();
 
 #define end_function_scope() end_local_scope(); state.is_in_function_scope = function_scope_state
 #define end_class_scope() end_local_scope(); state.is_in_class_scope = class_scope_state; state.is_in_derived_class_scope =  derived_class_scope_state
 
-#define define_variable(var) do { if(!state.is_in_global_scope)  { \
+#define define_variable(var) do { if(!state.is_in_global_scope())  { \
     if(std::find(state.local_scope_variables.back().begin(), state.local_scope_variables.back().end(), var) != state.local_scope_variables.back().end()) {\
         error_bail(EOF_TOKEN{}, "Can't redefine variable in local scope");\
     }\
@@ -149,7 +149,6 @@ std::variant<Expression, std::true_type> parse_expression(const std::vector<Toke
         .line = 0,
         .index = 0,
         .tokens = tokens,
-        .is_in_global_scope = true
     };
 
     return expression(state);
@@ -362,7 +361,7 @@ std::variant<Expression, std::true_type> primary(parse_arguments) {
         return std::move(literals.value());
     }
     if(match(THIS)) {
-        if(state.is_in_class_scope && state.is_in_function_scope) {
+        if(state.is_in_function() && state.is_in_class_scope()) {
             return Identifier {
                 .name = "this"
             };
@@ -372,7 +371,7 @@ std::variant<Expression, std::true_type> primary(parse_arguments) {
         }
     }
     if(match(SUPER)) {
-        if(state.is_in_derived_class_scope && state.is_in_class_scope && state.is_in_function_scope) {
+        if(state.is_in_derived_class_scope() && state.is_in_function()) {
             return Identifier {
                 .name = "super"
             };
@@ -419,14 +418,14 @@ std::variant<Statement, std::true_type> expr_statement(parse_arguments) {
 std::variant<Statement, std::true_type> variable_declare_statement(parse_arguments) {
     early_bail(ident, identifier(basic_callage), Identifier);
 
-    debug_log << " parsing variable " << ident.name << " ( current_scope " << state.local_scope_variables.size() << "is in global state: " << state.is_in_global_scope  << " )" << std::endl;
+    debug_log << " parsing variable " << ident.name << " ( current_scope " << state.local_scope_variables.size() << "is in global state: " << state.is_in_global_scope()  << " )" << std::endl;
     define_variable(ident.name);
 
     if(match(EQUAL)) {
         early_bail(expr, expression(basic_callage), Expression);
         consume(SEMICOLON, "Expect ';' after expression.");
 
-        if(!state.is_in_global_scope) {
+        if(!state.is_in_global_scope()) {
 
             auto identifiers = expr.get_identifiers();
             if(std::find(identifiers.begin(), identifiers.end(), ident.name) != identifiers.end()) {
@@ -473,6 +472,11 @@ std::variant<Statement, std::true_type> prescopped_block(parse_arguments) {
 
 std::variant<Statement, std::true_type> block(parse_arguments) {
     local_scope();
+    ScopeState scope = state.scope_state;
+    if(state.is_in_global_scope()) {
+        // least priority.
+        state.scope_state = ScopeState::LocalScope;
+    }
     BlockStatement block{};
 
     while(!match(RIGHT_BRACE)) {
@@ -480,6 +484,8 @@ std::variant<Statement, std::true_type> block(parse_arguments) {
         if(std::holds_alternative<std::true_type>(result)) return std::true_type{};
         block.statements.push_back(std::move(std::get<Statement>(result)));
     }
+
+    state.scope_state = scope;
 
     end_local_scope();
     return block;
@@ -542,7 +548,11 @@ std::variant<Statement, std::true_type> function_define_statement(parse_argument
     return_val.parameters = params;
     debug_log << "got function parameters " << params.size() << std::endl;
     consume(LEFT_BRACE, "Expected '{' to begin function");
-    function_scope();
+
+    local_scope();
+    auto prev_state = state.function_state;
+    state.function_state = FunctionState::Function;
+
     for(auto& param: params) {
         debug_log << "adding argument " << param << " to local scope" << std::endl;
 
@@ -554,7 +564,8 @@ std::variant<Statement, std::true_type> function_define_statement(parse_argument
     debug_log << "got block" << std::endl;
     return_val.statements = std::move(std::make_shared<BlockStatement>(std::move(std::get<BlockStatement>(block.statement))));
 
-    end_function_scope();
+    state.function_state = prev_state;
+    end_local_scope();
 
     return return_val;
 }
@@ -678,10 +689,13 @@ std::variant<Statement, std::true_type> if_statement(parse_arguments) {
 
 
 std::variant<Statement, std::true_type> return_statement(parse_arguments) {
-    if(!state.is_in_function_scope) {
+    if(!state.is_in_function()) {
         error_bail(state.tokens[state.index], "Can't return without being in a function");
     }
     if(!peek_matches(SEMICOLON)) {
+        if(state.is_in_initializer()) {
+            error_bail(state.tokens[state.index], "Can't return value from initializer.");
+        }
         early_bail(expr, expr_statement(basic_callage), Statement);
 
         return ReturnStatement {.return_value = std::get<ExpressionStatement>(expr.statement)};
@@ -698,18 +712,20 @@ std::variant<Statement, std::true_type> class_define_statement(parse_arguments) 
     early_bail(arg, identifier(basic_callage), Identifier);
     return_val.name = arg.name;
     debug_log << "defining class " << arg.name << std::endl;
-    class_scope();
+    auto prev_state = state.scope_state;
+    state.scope_state = ScopeState::Class;
 
     if(match(LESS)) {
         early_bail(arg, identifier(basic_callage), Identifier);
         return_val.base_name = arg.name;
         debug_log << "defining class " << return_val.name << "inheriting " << arg.name << std::endl;
-        derived_class_scope();
+        state.scope_state = ScopeState::DerivedClass;
     }
 
     consume(LEFT_BRACE, "Expected '{' to start class definition");
-
     while(true) {
+        auto prev_state = state.function_state;
+        local_scope();
         if(!peek_matches(IDENTIFIER)) {
             break;
         }
@@ -725,7 +741,12 @@ std::variant<Statement, std::true_type> class_define_statement(parse_arguments) 
         debug_log << "got function parameters " << params.size() << std::endl;
         consume(LEFT_BRACE, "Expected '{' to begin function");
 
-        function_scope();
+        if(return_val_f.name == "init") {
+            state.function_state = FunctionState::Initializer;
+        }
+        else {
+            state.function_state = FunctionState::Method;
+        }
 
         define_variable("this");
 
@@ -749,10 +770,13 @@ std::variant<Statement, std::true_type> class_define_statement(parse_arguments) 
         return_val_f.statements = std::move(std::make_shared<BlockStatement>(std::move(std::get<BlockStatement>(block.statement))));
 
         return_val.methods.push_back(return_val_f);
-        end_function_scope();
+
+        state.function_state = prev_state;
+        end_local_scope();
     }
     consume(RIGHT_BRACE, "Expected '}' to start class definition");
-    end_class_scope();
+    state.scope_state = prev_state;
+    end_local_scope();
     return return_val;
 }
 
@@ -797,7 +821,6 @@ bool parse(Parser& parser, const std::vector<Token>& tokens) {
         .line = 0,
         .index = 0,
         .tokens = tokens,
-        .is_in_global_scope = true,
     };
 
     while(!match(EOF_TOKEN)) {

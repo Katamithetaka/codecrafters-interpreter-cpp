@@ -51,7 +51,10 @@ EvaluateResult Interpreter::create_class_instance(ClassPtr fn, const std::vector
     debug_log << "trying to create class instance to class " << fn->name << " with " << arguments.size() << " args";
     auto base_instance = create_default_class_instance(fn);
     auto f = base_instance->get_method("init").value();
-    return call_function(f, arguments);
+    f->bind(base_instance);
+    auto result = call_function(f, arguments);
+    if(result.is_error()) return result;
+    return EvaluateResult::ok(base_instance);
 }
 
 ClassInstancePtr Interpreter::create_default_class_instance(ClassPtr ptr) {
@@ -286,7 +289,13 @@ EvaluateResult Interpreter::call_function(StateFnPtr& fn, const std::vector<Expr
     pop_scope();
 
     if(result.is_error) { return EvaluateResult::error("Failed to run function."); }
-    return EvaluateResult::ok(result.return_val);
+    if(fn->binded_instance && fn->name == "init") {
+        return EvaluateResult::ok(fn->binded_instance);
+    }
+    else {
+        return EvaluateResult::ok(result.return_val);
+
+    }
 }
 
 StateFn::FnResult ClockFunc::execute(Interpreter* interpreter) const {
