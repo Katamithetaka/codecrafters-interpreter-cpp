@@ -94,7 +94,6 @@ struct Scope {
     }
 
 
-
     virtual bool declare_identifier(std::string&& key, ValueType&& value) = 0;
     virtual bool declare_identifier(const std::string& key, const ValueType& value) = 0;
 };
@@ -102,16 +101,27 @@ struct Scope {
 struct Class {
     ClassPtr base_class;
     std::string name;
-    StateFnPtr init_func;
-    Class(std::string name, ClassPtr base = nullptr): name{name}, base_class{base} {}
+    std::unordered_map<std::string, StateFnPtr> methods;
+
+    std::optional<StateFnPtr> get_method(const std::string& name) {
+        if(auto it = methods.find(name); it != methods.end()) {
+            return it->second;
+        }
+        if(base_class) {
+            return base_class->get_method(name);
+        }
+        return std::nullopt;
+    }
+
+    Class(std::string name, std::unordered_map<std::string, StateFnPtr>  methods, ClassPtr base = nullptr): name{name}, methods{methods}, base_class{base} {}
 };
 
-struct ClassInstance: public Scope {
+struct ClassInstance {
     const ClassPtr base_class;
-    ClassInstance(std::shared_ptr<Scope> parent, const ClassPtr base): Scope(parent), base_class{base}{}
+    std::unordered_map<std::string, ValueType> fields;
 
-    virtual bool declare_identifier(std::string&& key, ValueType&& value){return true;}
-    virtual bool declare_identifier(const std::string& key, const ValueType& value){return true;}
+
+    ClassInstance(const ClassPtr base): base_class{base}{}
 };
 
 
@@ -126,7 +136,16 @@ struct StateFn {
     std::string name;
     std::vector<std::string> parameters;
     std::shared_ptr<Scope> closure;
+    ClassInstancePtr binded_instance;
     std::unordered_map<Scope*, std::vector<std::string>> usable_identifiers;
+
+    StateFn& bind(ClassInstancePtr instance) {
+        binded_instance = instance;
+        if(auto s = usable_identifiers.find(closure.get()); s != usable_identifiers.end()) {
+            s->second.push_back("this");
+        }
+        return *this;
+    }
 
     explicit StateFn(std::string name, std::vector<std::string> parameters, std::shared_ptr<Scope> closure): id{fn_index()}, name{name}, parameters{parameters}, closure{closure} {
         usable_identifiers = closure->get_identifier_mappings();

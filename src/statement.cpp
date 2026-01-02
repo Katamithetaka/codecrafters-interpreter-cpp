@@ -82,7 +82,7 @@ std::ostream& operator<<(std::ostream& os, const FunctionDefineStatement& block)
 std::ostream& operator<<(std::ostream& os, const ClassDefineStatement& block) {
     os << "class " << block.name;
     if(block.base_name.has_value()) os << " < " << block.base_name.value();
-   os << "{}"; // TODO;
+    os << "{}"; // TODO;
     return os;
 }
 

@@ -304,9 +304,52 @@ EvaluateResult AndExpression::evaluate(Interpreter* interpreter) const {
     else { return right->evaluate(interpreter); }
 }
 
+EvaluateResult Get::evaluate(Interpreter* interpreter) const {
+    auto left = this->lhs->evaluate(interpreter);
+    if(left.is_error()) return left;
+    if(!std::holds_alternative<ClassInstancePtr>(left.value)) {
+        return EvaluateResult::error("Expected class instance to get value from");
+    }
+
+    auto& instance = std::get<ClassInstancePtr>(left.value);
+    if(auto field = instance->fields.find(name); field != instance->fields.end()) {
+        return EvaluateResult::ok(field->second);
+    };
+    return EvaluateResult::error("Couldn't find value " + name + " in instance.");
+}
+
+EvaluateResult Set::evaluate(Interpreter* interpreter) const {
+    auto left = this->lhs->evaluate(interpreter);
+    if(left.is_error()) return left;
+    if(!std::holds_alternative<ClassInstancePtr>(left.value)) {
+        return EvaluateResult::error("Expected class instance to set value to");
+    }
+
+
+    auto& instance = std::get<ClassInstancePtr>(left.value);
+    auto right = this->rhs->evaluate(interpreter);
+    if(right.is_error()) return right;
+    instance->fields.insert_or_assign(name, right.value);
+    return EvaluateResult::ok(right.value);
+}
+
+std::vector<std::string> Get::get_identifiers() const {
+    auto left = lhs->get_identifiers();
+
+    return left;
+}
+
+std::vector<std::string> Set::get_identifiers() const {
+    std::vector<std::string> v = lhs->get_identifiers();
+    auto l = rhs->get_identifiers();
+    v.insert(v.end(), l.begin(), l.end());
+    return v;
+}
+
+
 std::vector<std::string> AndExpression::get_identifiers() const {
     std::vector<std::string> v = left->get_identifiers();
-    auto l = left->get_identifiers();
+    auto l = right->get_identifiers();
     v.insert(v.end(), l.begin(), l.end());
     return v;
 }

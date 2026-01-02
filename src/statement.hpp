@@ -1,6 +1,7 @@
 #pragma once
 
 #include "expression.hpp"
+#include "value.hpp"
 #include <iostream>
 #include <variant>
 #include <vector>
@@ -97,7 +98,7 @@ struct FunctionDefineStatement {
 struct ClassDefineStatement {
     std::string name;
     std::optional<std::string> base_name;
-    std::shared_ptr<void> class_content; // TODO;
+    std::unordered_map<std::string, StateFnPtr> methods;
     std::vector<std::string> get_identifiers() const {
         if(base_name) return {name, base_name.value()};
         else return { name };

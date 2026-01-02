@@ -48,7 +48,15 @@ OptionalRef<ValueType> Interpreter::get_identifier(const std::string& key) {
 
 EvaluateResult Interpreter::create_class_instance(ClassPtr fn, const std::vector<Expression>& arguments) {
     debug_log << "trying to create class instance to class " << fn->name << " with " << arguments.size() << " args";
-    return call_function(fn->init_func, arguments);
+    auto base_instance = create_default_class_instance(fn);
+    if(base_instance.is_error()) return base_instance;
+    auto f = fn->get_method("init").value();
+    return call_function(f, arguments);
+}
+
+EvaluateResult Interpreter::create_default_class_instance(ClassPtr ptr) {
+    ClassInstancePtr class_v = std::make_shared<ClassInstance>(ptr);
+    return EvaluateResult::ok(class_v);
 }
 
 
@@ -192,6 +200,9 @@ EvaluateResult run(Interpreter* interpreter, const WhileStatement& statement) {
 
 EvaluateResult run(Interpreter* interpreter, const ClassDefineStatement& statement) {
     ClassPtr class_v;
+
+    interpreter->push_scope();
+
     if(statement.base_name) {
         auto result = interpreter->get_identifier(statement.base_name.value());
         if(!result) {
@@ -202,13 +213,19 @@ EvaluateResult run(Interpreter* interpreter, const ClassDefineStatement& stateme
             return EvaluateResult::error("Expected base class to be a class");
         }
 
-        class_v = std::make_shared<Class>(statement.name, std::get<ClassPtr>(result.value()));
+        class_v = std::make_shared<Class>(statement.name, statement.methods, std::get<ClassPtr>(result.value()));
     }
     else {
-        class_v = std::make_shared<Class>(statement.name);
+        class_v = std::make_shared<Class>(statement.name, statement.methods);
     }
-    class_v->init_func = std::make_shared<ClassDefaultInitFunc>(class_v, interpreter->scope);
+
+    if(!class_v->get_method("init")) {
+        class_v->methods.insert(std::make_pair("init", std::make_shared<ClassDefaultInitFunc>(class_v, interpreter->scope)));
+    }
+
+    interpreter->pop_scope();
     auto result = interpreter->declare_identifier(class_v->name, class_v);
+
     if(result.is_error()) return result;
     debug_log << "declared class with name " << class_v->name << std::endl;
     return EvaluateResult::ok();
@@ -264,10 +281,14 @@ StateFn::FnResult ClockFunc::execute(Interpreter* interpreter) const {
 }
 
 StateFn::FnResult ClassDefaultInitFunc::execute(Interpreter* interpreter) const {
-    ClassInstancePtr instance = std::make_shared<ClassInstance>(interpreter->scope, this->base);
+    auto instance = interpreter->create_default_class_instance(this->base);
+    if(instance.is_error()) return FnResult {
+        .return_val = std::nullopt,
+        .is_error = true,
+    };
 
     return FnResult {
-        .return_val = instance,
+        .return_val = instance.value,
         .is_error = false,
     };
 }

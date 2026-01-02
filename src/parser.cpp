@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <iomanip>
 #include <ios>
+#include <memory>
 #include <type_traits>
 #include <variant>
 #include <iostream>
@@ -186,6 +187,9 @@ std::variant<Expression, std::true_type> assignment(parse_arguments) {
         if(std::holds_alternative<Identifier>(expr.expr)) {
             return AssignmentExpression { .left = std::make_unique<Expression>(std::move(expr)), .right = std::make_unique<Expression>(std::move(value)) };
         }
+        else if(std::holds_alternative<Get>(expr.expr)) {
+            return Set{ .lhs = std::get<Get>(expr.expr).lhs, .name = std::get<Get>(expr.expr).name, .rhs = std::make_shared<Expression>(std::move(value)) };
+        }
 
         error(EOF_TOKEN{}, "Expected identifier to be an assignment target.", state.line);
     }
@@ -321,13 +325,26 @@ std::variant<std::vector<Expression>, std::true_type> finish_call(parse_argument
 std::variant<Expression, std::true_type> call(parse_arguments) {
     early_bail(expr, primary(basic_callage), Expression);
 
-    while (match(LEFT_PAREN)) {
-        early_bail(arguments, finish_call(basic_callage), std::vector<Expression>);
-        expr = FunctionCall {
-            .expression = std::make_unique<Expression>(std::move(expr)),
-            .arguments = std::move(arguments)
-        };
+    while (true){
+        if(match(LEFT_PAREN)) {
+            early_bail(arguments, finish_call(basic_callage), std::vector<Expression>);
+            expr = FunctionCall {
+                .expression = std::make_unique<Expression>(std::move(expr)),
+                .arguments = std::move(arguments)
+            };
+        }
+        else if(match(DOT)) {
+            early_bail(name, identifier(basic_callage), Identifier);
+            expr = Get {
+                .lhs = std::make_unique<Expression>(std::move(expr)),
+                .name = name.name
+            };
+        }
+        else {
+            break;
+        }
     }
+
 
     return expr;
 }
@@ -663,6 +680,9 @@ std::variant<Statement, std::true_type> class_define_statement(parse_arguments) 
         debug_log << "defining class " << return_val.name << "inheriting " << arg.name << std::endl;
     }
 
+
+
+
     consume(LEFT_BRACE, "Expected '{' to start class definition");
     consume(RIGHT_BRACE, "Expected '}' to start class definition");
     return return_val;
@@ -829,6 +849,19 @@ std::ostream& operator<<(std::ostream& os, const LogicalExpression& g) {
 
     return os;
 }
+
+std::ostream& operator<<(std::ostream& os, const Get& g) {
+    os << g.lhs << "." << g.name;
+
+    return os;
+}
+
+std::ostream& operator<<(std::ostream& os, const Set& g) {
+    os << g.lhs << "." << g.name <<  "=" << g.rhs;
+
+    return os;
+}
+
 
 
 std::ostream& operator<<(std::ostream& os, const Expression& e) {

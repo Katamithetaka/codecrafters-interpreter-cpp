@@ -151,6 +151,25 @@ struct Grouping {
     std::vector<std::string> get_identifiers() const;
 };
 
+struct Get {
+    std::shared_ptr<Expression> lhs;
+    std::string name;
+
+    EvaluateResult evaluate(Interpreter*) const;
+
+    std::vector<std::string> get_identifiers() const;
+};
+
+struct Set {
+    std::shared_ptr<Expression> lhs;
+    std::string name;
+    std::shared_ptr<Expression> rhs;
+
+    EvaluateResult evaluate(Interpreter*) const;
+
+    std::vector<std::string> get_identifiers() const;
+};
+
 struct Literal {
     ValueType value;
 
@@ -169,7 +188,10 @@ struct Identifier {
 
 struct Expression {
 
-    std::variant<FunctionCall, AssignmentExpression, BinaryExpression, UnaryExpression, LogicalExpression, Grouping, Literal, Identifier> expr;
+    std::variant<FunctionCall, AssignmentExpression, BinaryExpression,
+    UnaryExpression, LogicalExpression, Grouping,
+    Literal, Identifier,
+    Get, Set> expr;
 
     Expression(){}
 
@@ -208,6 +230,15 @@ struct Expression {
     Expression(FunctionCall&& expression) {
         expr = std::move(expression);
     }
+
+    Expression(Get&& expression) {
+        expr = std::move(expression);
+    }
+
+    Expression(Set&& expression) {
+        expr = std::move(expression);
+    }
+
 
     EvaluateResult evaluate(Interpreter* i) const {
         return std::visit([i](const auto& ev) {
