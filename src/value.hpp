@@ -113,12 +113,15 @@ struct Class {
         return std::nullopt;
     }
 
+    Class(){}
     Class(std::string name, std::unordered_map<std::string, StateFnPtr>  methods, ClassPtr base = nullptr): name{name}, methods{methods}, base_class{base} {}
 };
 
 struct ClassInstance {
     const ClassPtr base_class;
     std::unordered_map<std::string, ValueType> fields;
+
+    std::optional<StateFnPtr> get_method(const std::string& name) const;
 
 
     ClassInstance(const ClassPtr base): base_class{base}{}

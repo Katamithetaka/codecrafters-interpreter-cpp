@@ -35,6 +35,9 @@ std::ostream& operator<<(std::ostream& os, const ConditionalStatement& block) {
     return os << "if (" << block.expression << ") " << block.statement;
 }
 
+std::optional<StateFnPtr> ClassInstance::get_method(const std::string& name) const {
+    return base_class->get_method(name);
+}
 
 std::ostream& operator<<(std::ostream& os, const ConditionalChainStatement& block) {
     for(size_t i = 0; i < block.statements.size(); ++i) {

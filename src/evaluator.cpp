@@ -314,7 +314,10 @@ EvaluateResult Get::evaluate(Interpreter* interpreter) const {
     auto& instance = std::get<ClassInstancePtr>(left.value);
     if(auto field = instance->fields.find(name); field != instance->fields.end()) {
         return EvaluateResult::ok(field->second);
-    };
+    } else if(auto field = instance->get_method(name)) {
+        field.value()->bind(instance);
+        return EvaluateResult::ok(field);
+    }
     return EvaluateResult::error("Couldn't find value " + name + " in instance.");
 }
 
@@ -324,7 +327,6 @@ EvaluateResult Set::evaluate(Interpreter* interpreter) const {
     if(!std::holds_alternative<ClassInstancePtr>(left.value)) {
         return EvaluateResult::error("Expected class instance to set value to");
     }
-
 
     auto& instance = std::get<ClassInstancePtr>(left.value);
     auto right = this->rhs->evaluate(interpreter);

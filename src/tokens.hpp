@@ -28,7 +28,7 @@ typedef std::variant<
 
 #define TOKEN_PROTO
     #include "tokens.def.hpp"
-    
+
 #undef TOKEN_PROTO
 
 
@@ -71,7 +71,7 @@ std::ostream& operator<<(std::ostream& os, const Token& token) {
     return os;
 }
 
-#else 
+#else
 
 std::ostream& operator<<(std::ostream& os, const Token& token);
 

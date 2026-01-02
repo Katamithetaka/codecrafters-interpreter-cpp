@@ -5,11 +5,12 @@
 #include <iostream>
 #include <ostream>
 #include <memory>
+#include <unordered_map>
 #include <variant>
 #include <chrono>
 
 
-#if 1
+#if 0
 #define debug_log std::cerr
 #else
 #include "undebugger.hpp"
@@ -195,13 +196,31 @@ EvaluateResult run(Interpreter* interpreter, const WhileStatement& statement) {
 
     }
     return EvaluateResult::ok();
+}
 
+
+EvaluateResult run(Interpreter* interpreter, const FunctionDefineStatement& statement) {
+    StateFnPtr ptr = std::make_shared<StatementFunc>(statement.name.value_or("<anonymous_" + std::to_string(StateFn::fn_index()) + ">"), statement.parameters, interpreter->scope, statement.statements);
+    interpreter->declare_identifier(ptr->name, ptr);
+    debug_log << "declared function with name " << ptr->name << " and arguments " << ptr->parameters.size() << std::endl;
+    return EvaluateResult::ok(ptr);
 }
 
 EvaluateResult run(Interpreter* interpreter, const ClassDefineStatement& statement) {
-    ClassPtr class_v;
+    ClassPtr class_v = std::make_shared<Class>();
+    class_v->name = statement.name;
+
+    auto result = interpreter->declare_identifier(class_v->name, class_v);
 
     interpreter->push_scope();
+
+    std::unordered_map<std::string, StateFnPtr> functions = {};
+
+    for(auto statement: statement.methods) {
+        StateFnPtr ptr = std::make_shared<StatementFunc>(statement.name.value_or("<anonymous_" + std::to_string(StateFn::fn_index()) + ">"), statement.parameters, interpreter->scope, statement.statements);
+        debug_log << "creating method " << ptr->name << " for class";
+        functions.insert(std::make_pair(statement.name.value(), std::move(ptr)));
+    }
 
     if(statement.base_name) {
         auto result = interpreter->get_identifier(statement.base_name.value());
@@ -213,10 +232,12 @@ EvaluateResult run(Interpreter* interpreter, const ClassDefineStatement& stateme
             return EvaluateResult::error("Expected base class to be a class");
         }
 
-        class_v = std::make_shared<Class>(statement.name, statement.methods, std::get<ClassPtr>(result.value()));
+        class_v->methods = functions;
+        class_v->base_class = std::get<ClassPtr>(result.value());
+
     }
     else {
-        class_v = std::make_shared<Class>(statement.name, statement.methods);
+        class_v->methods = functions;
     }
 
     if(!class_v->get_method("init")) {
@@ -224,19 +245,13 @@ EvaluateResult run(Interpreter* interpreter, const ClassDefineStatement& stateme
     }
 
     interpreter->pop_scope();
-    auto result = interpreter->declare_identifier(class_v->name, class_v);
+
 
     if(result.is_error()) return result;
     debug_log << "declared class with name " << class_v->name << std::endl;
     return EvaluateResult::ok();
 }
 
-EvaluateResult run(Interpreter* interpreter, const FunctionDefineStatement& statement) {
-    StateFnPtr ptr = std::make_shared<StatementFunc>(statement.name.value_or("<anonymous_" + std::to_string(StateFn::fn_index()) + ">"), statement.parameters, interpreter->scope, statement.statements);
-    interpreter->declare_identifier(ptr->name, ptr);
-    debug_log << "declared function with name " << ptr->name << " and arguments " << ptr->parameters.size() << std::endl;
-    return EvaluateResult::ok();
-}
 
 EvaluateResult run(Interpreter* interpreter, const Statement& statement) {
     return std::visit([&](const auto& v) {

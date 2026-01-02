@@ -98,7 +98,7 @@ struct FunctionDefineStatement {
 struct ClassDefineStatement {
     std::string name;
     std::optional<std::string> base_name;
-    std::unordered_map<std::string, StateFnPtr> methods;
+    std::vector<FunctionDefineStatement> methods;
     std::vector<std::string> get_identifiers() const {
         if(base_name) return {name, base_name.value()};
         else return { name };

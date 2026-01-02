@@ -1,9 +1,12 @@
-class Spaceship {}
-var falcon = Spaceship();
-// Setting properties on an instance should work
-falcon.name = "Millennium Falcon";
-falcon.speed = 75.5;
-// Getting properties on an instance should work
-print "Ship details:";
-print falcon.name;
-print falcon.speed;
+class Robot {
+  beep() {
+    return Robot;
+  }
+}
+
+var r2d2 = Robot();
+print("Created robot!");
+// Calling a method on an instance should work
+r2d2.beep();
+// Calling a method on a class instance should work
+// Robot().beep();

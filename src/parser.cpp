@@ -58,7 +58,7 @@ if(match(GREATER_EQUAL)) x = OpType::GREATER_EQUAL;\
 if(match(LESS_EQUAL)) x = OpType::LESS_EQUAL;\
 
 
-#if 1
+#if 0
 #define debug_log std::cerr
 #else
 #include "undebugger.hpp"
@@ -97,7 +97,12 @@ constexpr bool holds_any(const Token& v) {
 #define local_scope() auto base_state = state.is_in_global_scope; state.is_in_global_scope = false; state.local_scope_variables.push_back({})
 #define end_local_scope() state.is_in_global_scope = base_state; state.local_scope_variables.pop_back()
 #define function_scope() local_scope(); auto function_scope_state = state.is_in_function_scope; state.is_in_function_scope = true
+#define class_scope(); local_scope();  bool  derived_class_scope_state = state.is_in_derived_class_scope; auto class_scope_state = state.is_in_class_scope; state.is_in_class_scope = true
+#define derived_class_scope(); class_scope(); derived_class_scope_state = state.is_in_derived_class_scope; state.is_in_derived_class_scope = true
+
 #define end_function_scope() end_local_scope(); state.is_in_function_scope = function_scope_state
+#define end_class_scope() end_local_scope(); state.is_in_class_scope = class_scope_state; state.is_in_derived_class_scope =  derived_class_scope_state
+
 #define define_variable(var) do { if(!state.is_in_global_scope)  { \
     if(std::find(state.local_scope_variables.back().begin(), state.local_scope_variables.back().end(), var) != state.local_scope_variables.back().end()) {\
         error_bail(EOF_TOKEN{}, "Can't redefine variable in local scope");\
@@ -355,6 +360,26 @@ std::variant<Expression, std::true_type> primary(parse_arguments) {
     literal_cases(literals);
     if(literals.has_value()) {
         return std::move(literals.value());
+    }
+    if(match(THIS)) {
+        if(state.is_in_class_scope && state.is_in_function_scope) {
+            return Identifier {
+                .name = "this"
+            };
+        }
+        else {
+            error_bail(EOF_TOKEN{}, "THIS keyword can't be used without being in a class or function scope");
+        }
+    }
+    if(match(SUPER)) {
+        if(state.is_in_derived_class_scope && state.is_in_class_scope && state.is_in_function_scope) {
+            return Identifier {
+                .name = "super"
+            };
+        }
+        else {
+            error_bail(EOF_TOKEN{}, "SUPER keyword can't be used without being in a class or function scope");
+        }
     }
     match_assign(IDENTIFIER, variable) {
         std::string& name = variable.raw;
@@ -673,18 +698,61 @@ std::variant<Statement, std::true_type> class_define_statement(parse_arguments) 
     early_bail(arg, identifier(basic_callage), Identifier);
     return_val.name = arg.name;
     debug_log << "defining class " << arg.name << std::endl;
+    class_scope();
 
     if(match(LESS)) {
         early_bail(arg, identifier(basic_callage), Identifier);
         return_val.base_name = arg.name;
         debug_log << "defining class " << return_val.name << "inheriting " << arg.name << std::endl;
+        derived_class_scope();
     }
 
-
-
-
     consume(LEFT_BRACE, "Expected '{' to start class definition");
+
+    while(true) {
+        if(!peek_matches(IDENTIFIER)) {
+            break;
+        }
+
+        FunctionDefineStatement return_val_f;
+
+        early_bail(arg, identifier(basic_callage), Identifier);
+        return_val_f.name = arg.name;
+        debug_log << "defining function " << arg.name << std::endl;
+
+        early_bail(params, func_args(basic_callage), std::vector<std::string>);
+        return_val_f.parameters = params;
+        debug_log << "got function parameters " << params.size() << std::endl;
+        consume(LEFT_BRACE, "Expected '{' to begin function");
+
+        function_scope();
+
+        define_variable("this");
+
+        if(return_val.base_name) {
+            define_variable("super");
+        }
+
+        define_variable(return_val.name);
+        define_variable(return_val_f.name.value());
+
+        for(auto& param: params) {
+            debug_log << "adding argument " << param << " to local scope" << std::endl;
+
+
+            define_variable(param);
+        }
+
+        early_bail(block, prescopped_block(basic_callage), Statement);
+
+        debug_log << "got block" << std::endl;
+        return_val_f.statements = std::move(std::make_shared<BlockStatement>(std::move(std::get<BlockStatement>(block.statement))));
+
+        return_val.methods.push_back(return_val_f);
+        end_function_scope();
+    }
     consume(RIGHT_BRACE, "Expected '}' to start class definition");
+    end_class_scope();
     return return_val;
 }
 
