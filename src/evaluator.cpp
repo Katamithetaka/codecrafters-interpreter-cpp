@@ -304,6 +304,16 @@ EvaluateResult AndExpression::evaluate(Interpreter* interpreter) const {
     else { return right->evaluate(interpreter); }
 }
 
+EvaluateResult Super::evaluate(Interpreter* interpreter) const {
+    auto left = Identifier {.name = "#__builtin__binded_this"}.evaluate(interpreter);
+    if(left.is_error()) return left;
+    if(!std::holds_alternative<ClassInstancePtr>(left.value)) {
+        return EvaluateResult::error("Expected class instance to get value from");
+    }
+    auto ptr = std::get<ClassInstancePtr>(left.value);
+    return EvaluateResult::ok(ptr->super(ptr));
+}
+
 EvaluateResult Get::evaluate(Interpreter* interpreter) const {
     auto left = this->lhs->evaluate(interpreter);
     if(left.is_error()) return left;
@@ -315,7 +325,6 @@ EvaluateResult Get::evaluate(Interpreter* interpreter) const {
     if(auto field = instance->fields.find(name); field != instance->fields.end()) {
         return EvaluateResult::ok(field->second);
     } else if(auto field = instance->get_method(name)) {
-        field.value()->bind(instance);
         return EvaluateResult::ok(field);
     }
     return EvaluateResult::error("Couldn't find value " + name + " in instance.");

@@ -111,14 +111,18 @@ struct Class {
     Class(std::string name, std::unordered_map<std::string, std::shared_ptr<StateFn>>  methods, ClassPtr base = nullptr): name{name}, methods{std::move(methods)}, base_class{base} {}
 };
 
-struct ClassInstance {
+
+
+struct ClassInstance: std::enable_shared_from_this<ClassInstance> {
     const ClassPtr base_class;
     std::unordered_map<std::string, ValueType> fields;
     std::unordered_map<std::string, std::shared_ptr<StateFn>> methods;
 
-    std::optional<StateFnPtr> get_method(const std::string& name) const;
+    std::optional<StateFnPtr> get_method(const std::string& name);
+    virtual std::optional<ClassInstancePtr> get_base() const { return std::nullopt; }
+    static ClassInstancePtr super(ClassInstancePtr ptr);
 
-
+    virtual ~ClassInstance(){}
     ClassInstance(const ClassPtr base): base_class{base}{
         init_methods(base);
 
@@ -127,6 +131,23 @@ struct ClassInstance {
 private:
     void init_methods(ClassPtr base);
 };
+
+struct SuperClassInstance: ClassInstance {
+    const ClassInstancePtr ptr;
+
+
+
+    SuperClassInstance(ClassInstancePtr base): ptr{base}, ClassInstance(base->base_class->base_class) {
+    }
+
+    std::optional<ClassInstancePtr> get_base() const override { if(auto v = ptr->get_base()) { return v; } else { return ptr; } }
+
+
+private:
+    void init_methods(ClassPtr base);
+};
+
+
 
 
 struct StateFn {
@@ -147,7 +168,15 @@ struct StateFn {
         binded_instance = instance;
         if(auto s = usable_identifiers.find(closure.get()); s != usable_identifiers.end()) {
             s->second.push_back("this");
-            closure->identifiers.insert_or_assign("this", binded_instance);
+            s->second.push_back("#__builtin__binded_this");
+
+            auto instance = binded_instance;
+            if(auto base_instance = binded_instance->get_base()) {
+                instance = base_instance.value();
+            }
+            closure->identifiers.insert_or_assign("this", instance);
+            closure->identifiers.insert_or_assign("#__builtin__binded_this", binded_instance);
+
         }
         return *this;
     }

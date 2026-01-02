@@ -186,12 +186,18 @@ struct Identifier {
     std::vector<std::string> get_identifiers() const;
 };
 
+struct Super {
+    EvaluateResult evaluate(Interpreter*) const;
+
+    std::vector<std::string> get_identifiers() const { return {}; }
+};
+
 struct Expression {
 
     std::variant<FunctionCall, AssignmentExpression, BinaryExpression,
     UnaryExpression, LogicalExpression, Grouping,
     Literal, Identifier,
-    Get, Set> expr;
+    Get, Set, Super> expr;
 
     Expression(){}
 
@@ -239,6 +245,10 @@ struct Expression {
         expr = std::move(expression);
     }
 
+    Expression(Super&& expression) {
+        expr = std::move(expression);
+    }
+
 
     EvaluateResult evaluate(Interpreter* i) const {
         return std::visit([i](const auto& ev) {
@@ -262,3 +272,4 @@ std::ostream& operator<<(std::ostream& os, const Grouping&);
 std::ostream& operator<<(std::ostream& os, const Identifier&);
 std::ostream& operator<<(std::ostream& os, const Expression&);
 std::ostream& operator<<(std::ostream& os, const AssignmentExpression&);
+inline std::ostream& operator<<(std::ostream& os, const Super&) { return os << "super";}

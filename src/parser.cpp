@@ -372,9 +372,10 @@ std::variant<Expression, std::true_type> primary(parse_arguments) {
     }
     if(match(SUPER)) {
         if(state.is_in_derived_class_scope() && state.is_in_function()) {
-            return Identifier {
-                .name = "super"
-            };
+            if(!peek_matches(DOT)) {
+                error_bail(EOF_TOKEN{}, "SUPER keyword must be followed by .");
+            }
+            return Super{};
         }
         else {
             error_bail(EOF_TOKEN{}, "SUPER keyword can't be used without being in a class or function scope");

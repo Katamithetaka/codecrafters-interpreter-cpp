@@ -1,6 +1,7 @@
 #include "statement.hpp"
 #include "expression.hpp"
 #include "value.hpp"
+#include <memory>
 #include <variant>
 
 std::ostream& operator<<(std::ostream& os, const ExpressionStatement& statement) {
@@ -36,9 +37,15 @@ std::ostream& operator<<(std::ostream& os, const ConditionalStatement& block) {
     return os << "if (" << block.expression << ") " << block.statement;
 }
 
-std::optional<StateFnPtr> ClassInstance::get_method(const std::string& name) const {
+std::optional<StateFnPtr> ClassInstance::get_method(const std::string& name) {
     if(auto it = methods.find(name); it != methods.end()) {
-        return it->second;
+        auto& fn = it->second;
+        fn->bind(shared_from_this());
+        return fn;
+    }
+
+    if(base_class->base_class) {
+        return super(shared_from_this())->get_method(name);
     }
 
     return std::nullopt;
@@ -50,10 +57,10 @@ void ClassInstance::init_methods(ClassPtr base) {
             methods.insert_or_assign(method.first, method.second->clone_into_shared());
         }
     }
+}
 
-    if(base->base_class) {
-        init_methods(base->base_class);
-    }
+ClassInstancePtr ClassInstance::super(ClassInstancePtr ptr) {
+    return std::make_shared<SuperClassInstance>(ptr);
 }
 
 std::ostream& operator<<(std::ostream& os, const ConditionalChainStatement& block) {

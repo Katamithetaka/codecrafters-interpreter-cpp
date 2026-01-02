@@ -244,6 +244,7 @@ EvaluateResult run(Interpreter* interpreter, const ClassDefineStatement& stateme
     }
 
     if(!class_v->has_method("init")) {
+
         class_v->methods.insert(std::make_pair("init", std::make_unique<ClassDefaultInitFunc>(class_v, interpreter->scope)));
     }
 
