@@ -1,12 +1,27 @@
-class Robot {
-  beep() {
-    return Robot;
-  }
-}
+class Animal {
+   makeSound() {
+     print this.sound;
+   }
 
-var r2d2 = Robot();
-print("Created robot!");
-// Calling a method on an instance should work
-r2d2.beep();
-// Calling a method on a class instance should work
-// Robot().beep();
+   identify() {
+     print this.species;
+   }
+ }
+
+ var dog = Animal();
+ dog.sound = "Woof";
+ dog.species = "Dog";
+
+ var cat = Animal();
+ cat.sound = "qsdqsdqsd";
+ cat.species = "Cat";
+
+ // The this keyword should be bound to the
+ // class instance that the method is called on
+ print "Binding cat.makeSound = dog.makeSound";
+ cat.makeSound = dog.makeSound;
+ print "Binding dog.identify = cat.identify";
+ dog.identify = cat.identify;
+
+ cat.makeSound(); // expect: Woof
+ dog.identify(); // expect: Cat

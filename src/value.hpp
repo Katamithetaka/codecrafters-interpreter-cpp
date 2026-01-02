@@ -101,30 +101,31 @@ struct Scope {
 struct Class {
     ClassPtr base_class;
     std::string name;
-    std::unordered_map<std::string, StateFnPtr> methods;
+    std::unordered_map<std::string, std::shared_ptr<StateFn>> methods;
 
-    std::optional<StateFnPtr> get_method(const std::string& name) {
-        if(auto it = methods.find(name); it != methods.end()) {
-            return it->second;
-        }
-        if(base_class) {
-            return base_class->get_method(name);
-        }
-        return std::nullopt;
+    bool has_method(const std::string& name) const {
+        return methods.contains(name);
     }
 
     Class(){}
-    Class(std::string name, std::unordered_map<std::string, StateFnPtr>  methods, ClassPtr base = nullptr): name{name}, methods{methods}, base_class{base} {}
+    Class(std::string name, std::unordered_map<std::string, std::shared_ptr<StateFn>>  methods, ClassPtr base = nullptr): name{name}, methods{std::move(methods)}, base_class{base} {}
 };
 
 struct ClassInstance {
     const ClassPtr base_class;
     std::unordered_map<std::string, ValueType> fields;
+    std::unordered_map<std::string, std::shared_ptr<StateFn>> methods;
 
     std::optional<StateFnPtr> get_method(const std::string& name) const;
 
 
-    ClassInstance(const ClassPtr base): base_class{base}{}
+    ClassInstance(const ClassPtr base): base_class{base}{
+        init_methods(base);
+
+    }
+
+private:
+    void init_methods(ClassPtr base);
 };
 
 
@@ -146,20 +147,22 @@ struct StateFn {
         binded_instance = instance;
         if(auto s = usable_identifiers.find(closure.get()); s != usable_identifiers.end()) {
             s->second.push_back("this");
+            closure->identifiers.insert_or_assign("this", binded_instance);
         }
         return *this;
     }
 
+    explicit StateFn(const StateFn* f): name{f->name}, id{f->id}, parameters{f->parameters}, closure{f->closure}, binded_instance{f->binded_instance}, usable_identifiers{f->usable_identifiers}
+    {}
     explicit StateFn(std::string name, std::vector<std::string> parameters, std::shared_ptr<Scope> closure): id{fn_index()}, name{name}, parameters{parameters}, closure{closure} {
         usable_identifiers = closure->get_identifier_mappings();
     }
 
+    virtual StateFnPtr clone_into_shared() const = 0;
+
     virtual ~StateFn() = default;
 
 
-
-    StateFn(const StateFn& other): id{other.id}, name{other.name}, parameters{other.parameters} {}
-    StateFn(StateFn&& other): id{other.id}, name{std::move(other.name)}, parameters{std::move(other.parameters)} {}
 
     StateFn& operator=(StateFn&& other) {
         id = other.id;
@@ -238,11 +241,8 @@ struct FunctionScope: public LocalScope {
         usable_identifiers = fn.usable_identifiers;
         usable_identifiers[parent.get()].push_back(fn.name);
         for(auto& scope: usable_identifiers) {
-            std::cerr << scope.first << ":\n";
             for(auto& ident : scope.second) {
-                std::cerr << ident << ", ";
             }
-            std::cerr << "\n";
         }
     }
 
@@ -306,11 +306,23 @@ struct GlobalScope: public Scope {
 
 struct ClockFunc: public StateFn {
     ClockFunc(std::shared_ptr<Scope> closure): StateFn("clock", {}, closure){}
+    ClockFunc(const ClockFunc& init_func): StateFn(&init_func) {}
+
     FnResult execute(Interpreter* interpreter) const override;
+
+    virtual StateFnPtr clone_into_shared() const override {
+        return std::make_shared<ClockFunc>(*this);
+    }
 };
 
 struct ClassDefaultInitFunc: public StateFn {
     ClassPtr base;
     ClassDefaultInitFunc(ClassPtr base, std::shared_ptr<Scope> closure): StateFn("init", {}, closure), base{base} {}
+    ClassDefaultInitFunc(const ClassDefaultInitFunc& init_func): StateFn(&init_func), base{init_func.base} {}
+
+    virtual StateFnPtr clone_into_shared() const override {
+        return std::make_shared<ClassDefaultInitFunc>(*this);
+    }
+
     FnResult execute(Interpreter* interpreter) const override;
 };

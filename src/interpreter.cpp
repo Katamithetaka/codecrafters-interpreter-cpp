@@ -50,14 +50,13 @@ OptionalRef<ValueType> Interpreter::get_identifier(const std::string& key) {
 EvaluateResult Interpreter::create_class_instance(ClassPtr fn, const std::vector<Expression>& arguments) {
     debug_log << "trying to create class instance to class " << fn->name << " with " << arguments.size() << " args";
     auto base_instance = create_default_class_instance(fn);
-    if(base_instance.is_error()) return base_instance;
-    auto f = fn->get_method("init").value();
+    auto f = base_instance->get_method("init").value();
     return call_function(f, arguments);
 }
 
-EvaluateResult Interpreter::create_default_class_instance(ClassPtr ptr) {
+ClassInstancePtr Interpreter::create_default_class_instance(ClassPtr ptr) {
     ClassInstancePtr class_v = std::make_shared<ClassInstance>(ptr);
-    return EvaluateResult::ok(class_v);
+    return class_v;
 }
 
 
@@ -214,12 +213,13 @@ EvaluateResult run(Interpreter* interpreter, const ClassDefineStatement& stateme
 
     interpreter->push_scope();
 
-    std::unordered_map<std::string, StateFnPtr> functions = {};
+    std::unordered_map<std::string, std::shared_ptr<StateFn>> functions = {};
 
     for(auto statement: statement.methods) {
-        StateFnPtr ptr = std::make_shared<StatementFunc>(statement.name.value_or("<anonymous_" + std::to_string(StateFn::fn_index()) + ">"), statement.parameters, interpreter->scope, statement.statements);
+        auto ptr = std::make_unique<StatementFunc>(statement.name.value_or("<anonymous_" + std::to_string(StateFn::fn_index()) + ">"), statement.parameters, interpreter->scope, statement.statements);
         debug_log << "creating method " << ptr->name << " for class";
-        functions.insert(std::make_pair(statement.name.value(), std::move(ptr)));
+
+        functions.insert_or_assign(statement.name.value(), std::move(ptr));
     }
 
     if(statement.base_name) {
@@ -240,8 +240,8 @@ EvaluateResult run(Interpreter* interpreter, const ClassDefineStatement& stateme
         class_v->methods = functions;
     }
 
-    if(!class_v->get_method("init")) {
-        class_v->methods.insert(std::make_pair("init", std::make_shared<ClassDefaultInitFunc>(class_v, interpreter->scope)));
+    if(!class_v->has_method("init")) {
+        class_v->methods.insert(std::make_pair("init", std::make_unique<ClassDefaultInitFunc>(class_v, interpreter->scope)));
     }
 
     interpreter->pop_scope();
@@ -271,7 +271,10 @@ bool run(Interpreter& interpreter, std::vector<Statement>&& statements) {
 }
 
 EvaluateResult Interpreter::call_function(StateFnPtr& fn, const std::vector<Expression>& arguments) {
-    debug_log << "trying to call fn " << fn->name << " with " << arguments.size() << " args";
+    debug_log << "trying to call fn " << fn->name << " with " << arguments.size() << " args and instance " << fn->binded_instance << "\n";
+    if(fn->binded_instance) {
+        fn->bind(fn->binded_instance);
+    }
     if(fn->parameters.size() != arguments.size()) {
         return EvaluateResult::error("Invalid arguments to call fn");
     }
@@ -297,13 +300,10 @@ StateFn::FnResult ClockFunc::execute(Interpreter* interpreter) const {
 
 StateFn::FnResult ClassDefaultInitFunc::execute(Interpreter* interpreter) const {
     auto instance = interpreter->create_default_class_instance(this->base);
-    if(instance.is_error()) return FnResult {
-        .return_val = std::nullopt,
-        .is_error = true,
-    };
+
 
     return FnResult {
-        .return_val = instance.value,
+        .return_val = instance,
         .is_error = false,
     };
 }

@@ -1,5 +1,6 @@
 #include "statement.hpp"
 #include "expression.hpp"
+#include "value.hpp"
 #include <variant>
 
 std::ostream& operator<<(std::ostream& os, const ExpressionStatement& statement) {
@@ -36,7 +37,23 @@ std::ostream& operator<<(std::ostream& os, const ConditionalStatement& block) {
 }
 
 std::optional<StateFnPtr> ClassInstance::get_method(const std::string& name) const {
-    return base_class->get_method(name);
+    if(auto it = methods.find(name); it != methods.end()) {
+        return it->second;
+    }
+
+    return std::nullopt;
+}
+
+void ClassInstance::init_methods(ClassPtr base) {
+    for(auto& method: base->methods) {
+        if(!methods.contains(method.first)) {
+            methods.insert_or_assign(method.first, method.second->clone_into_shared());
+        }
+    }
+
+    if(base->base_class) {
+        init_methods(base->base_class);
+    }
 }
 
 std::ostream& operator<<(std::ostream& os, const ConditionalChainStatement& block) {

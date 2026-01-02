@@ -170,7 +170,15 @@ struct Statement {
 struct StatementFunc: public StateFn {
     std::shared_ptr<BlockStatement> statement;
     StatementFunc(std::string&& name, const std::vector<std::string>& parameters, const std::shared_ptr<Scope>& closure,  const std::shared_ptr<BlockStatement>& v): StateFn(name, parameters, closure), statement{v}{}
+    StatementFunc(const StatementFunc& f): StateFn(&f), statement{f.statement} {
+
+    }
+
     FnResult execute(Interpreter* interpreter) const override;
+
+    virtual StateFnPtr clone_into_shared() const override {
+        return std::make_shared<StatementFunc>(*this);
+    }
 };
 
 
