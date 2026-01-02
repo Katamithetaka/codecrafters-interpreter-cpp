@@ -718,6 +718,9 @@ std::variant<Statement, std::true_type> class_define_statement(parse_arguments) 
     if(match(LESS)) {
         early_bail(arg, identifier(basic_callage), Identifier);
         return_val.base_name = arg.name;
+        if(arg.name == return_val.name) {
+            error_bail(EOF_TOKEN{}, "Can't derive a class from itself.");
+        }
         debug_log << "defining class " << return_val.name << "inheriting " << arg.name << std::endl;
         state.scope_state = ScopeState::DerivedClass;
     }
